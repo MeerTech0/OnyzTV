@@ -1,0 +1,26 @@
+name: check-asset
+on:
+  push:
+    branches: [arena/9b6fc3d9-onyztv]
+permissions:
+  contents: write
+jobs:
+  check:
+    if: ${{ contains(github.event.head_commit.message, '[check-asset]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe deployed asset
+        run: |
+          {
+            echo "== root"; curl -s -o /dev/null -w "%{http_code} %{content_type} %{size_download}\n" https://onyztv.vercel.app/
+            echo "== svg"; curl -s -o /dev/null -w "%{http_code} %{content_type} %{size_download}\n" https://onyztv.vercel.app/assets/panther.svg
+            echo "== png"; curl -s -o /dev/null -w "%{http_code} %{content_type} %{size_download}\n" https://onyztv.vercel.app/assets/panther-512.png
+            echo "== app.js"; curl -s -o /dev/null -w "%{http_code} %{content_type} %{size_download}\n" https://onyztv.vercel.app/app.js
+          } > /tmp/probe.txt 2>&1
+      - name: Report
+        run: |
+          git config user.email "relay@example.com"; git config user.name "relay"
+          git checkout -b relay-probe
+          cp /tmp/probe.txt probe.txt
+          git add -f probe.txt && git commit -m probe || true
+          git push -f origin HEAD:refs/heads/relay-probe
