@@ -5,54 +5,25 @@ on:
 permissions:
   contents: write
 jobs:
-  mac:
-    if: ${{ contains(github.event.head_commit.message, '[relay-mac3]') }}
-    runs-on: macos-15
+  ubu:
+    if: ${{ contains(github.event.head_commit.message, '[relay-ctx]') }}
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Probe mac dmg + actool
+      - name: Context probe
         run: |
           BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
           mkdir -p /tmp/b && cd /tmp/b
           {
-            echo "macos: $(sw_vers -productVersion) arch $(uname -m)"
-            xcrun --find actool; which hdiutil iconutil sips codesign assetutil plutil; python3 --version
-            curl -sSL -m 400 -A "Mozilla/5.0" -o VyseTV-macos.dmg "$BASE/VyseTV-macos.dmg"
-            ls -la VyseTV-macos.dmg
-            mkdir -p /tmp/mnt && hdiutil attach -nobrowse -readonly -mountpoint /tmp/mnt VyseTV-macos.dmg
-            echo "--- dmg contents:"; ls -la /tmp/mnt
-            APP=$(ls -d /tmp/mnt/*.app | head -1); echo "app=$APP"
-            cp -R "$APP" /tmp/AppCopy.app
-            echo "--- tree:"; find /tmp/AppCopy.app -maxdepth 3 -not -path '*/PlugIns/*' | head -50
-            echo "--- Info.plist:"; plutil -p /tmp/AppCopy.app/Contents/Info.plist
-            echo "--- MacOS:"; ls -la /tmp/AppCopy.app/Contents/MacOS
-            echo "--- Resources:"; ls -la /tmp/AppCopy.app/Contents/Resources | head -30
-            echo "--- Frameworks:"; ls /tmp/AppCopy.app/Contents/Frameworks | head -20
-            echo "--- binary strings:"
-            for f in /tmp/AppCopy.app/Contents/MacOS/*; do echo "$f: VyseTV=$(strings -a "$f" | grep -c VyseTV) vyse_tv=$(strings -a "$f" | grep -c vyse_tv) com.vyse=$(strings -a "$f" | grep -c 'com\.vyse')"; done
-            F=$(find /tmp/AppCopy.app -path '*App.framework/Versions/A/App' -o -path '*App.framework/App' | head -1); echo "App blob: $F"
-            echo "App strings: VyseTV=$(strings -a "$F" | grep -c VyseTV) vyse_tv=$(strings -a "$F" | grep -c vyse_tv) vysetv=$(strings -a "$F" | grep -c vysetv)"
-            find /tmp/AppCopy.app -path '*flutter_assets/assets/brand*' -type f
-            echo "--- Assets.car (if any):"; find /tmp/AppCopy.app -name 'Assets.car'
-            echo "--- icns:"; ls -la /tmp/AppCopy.app/Contents/Resources/*.icns 2>/dev/null
-            echo "--- codesign:"; codesign -dv /tmp/AppCopy.app 2>&1 | head -8
-            hdiutil detach /tmp/mnt
-            echo "--- actool ios test:"
-            mkdir -p /tmp/act/ios && xcrun actool --compile /tmp/act/ios --platform iphoneos --minimum-deployment-target 15.5 --app-icon AppIcon --output-partial-info-plist /tmp/act/ios/partial.plist --output-format human-readable-text /home/runner/work/OnyzTV/OnyzTV/ios/Runner/Assets.xcassets 2>&1 | tail -12
-            ls -la /tmp/act/ios | head -30; cat /tmp/act/ios/partial.plist 2>/dev/null | head -40
-            echo "--- actool tvos test:"
-            mkdir -p /tmp/act/tvos && xcrun actool --compile /tmp/act/tvos --platform appletvos --minimum-deployment-target 17.0 --app-icon AppIcon --output-partial-info-plist /tmp/act/tvos/partial.plist --output-format human-readable-text /home/runner/work/OnyzTV/OnyzTV/tvos/Runner/Assets.xcassets 2>&1 | tail -12
-            ls -la /tmp/act/tvos | head -30; cat /tmp/act/tvos/partial.plist 2>/dev/null | head -40
-            echo "--- original ipa Assets.car info:"
-            curl -sSL -m 400 -A "Mozilla/5.0" -o tv.ipa "$BASE/VyseTV-AppleTV-unsigned.ipa"
-            curl -sSL -m 400 -A "Mozilla/5.0" -o ios.ipa "$BASE/VyseTV-unsigned.ipa"
-            mkdir -p /tmp/ipa && cd /tmp/ipa && unzip -q -o ../ios.ipa 'Payload/Runner.app/Assets.car' 'Payload/Runner.app/Info.plist' 2>/dev/null
-            cp Payload/Runner.app/Assets.car /tmp/ios_Assets.car 2>/dev/null && assetutil --info /tmp/ios_Assets.car 2>&1 | grep -E '"Name"|"Idiom"|"SizeOnDisk"|AssetType|RenditionName' | head -40
-          } > /tmp/probe_mac3.txt 2>&1
-      - name: Report mac
+            curl -sSL -m 300 -A "Mozilla/5.0" -o VyseTV-x86_64.AppImage "$BASE/VyseTV-x86_64.AppImage" || true
+            chmod +x VyseTV-x86_64.AppImage && ./VyseTV-x86_64.AppImage --appimage-extract >/dev/null 2>&1 || true
+            cp squashfs-root/lib/libapp.so /tmp/b/lin_so 2>/dev/null || true
+            python3 "$GITHUB_WORKSPACE/scripts/_probe.py" 2>&1 || true
+          } > /tmp/probe.txt 2>&1
+      - name: Report
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-mac3
-          cp /tmp/probe_mac3.txt probe_mac3.txt
-          git add -f probe_mac3.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-mac3
+          git checkout -b relay-ctx
+          cp /tmp/probe.txt probe.txt
+          git add -f probe.txt && git commit -m probe || true
+          git push -f origin HEAD:refs/heads/relay-ctx
