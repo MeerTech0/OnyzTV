@@ -156,7 +156,21 @@ jobs:
           cache: true
       - name: Restore dependencies and patched Windows engine
         shell: pwsh
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.upstream_version || '1.1.4' }}
         run: |
+          $v = $env:VERSION -replace '^onyztv-v',''
+          Copy-Item 'lib/data/server_config.example.dart' 'lib/data/server_config.dart' -Force
+          # The old release archive still carries the TorrServer helper until
+          # its upstream source release is restored; all app/Dart code is built here.
+          $archive = Join-Path $env:RUNNER_TEMP 'upstream-windows.zip'
+          Invoke-WebRequest "https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v$v/downloads/VyseTV-Windows.zip" -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $env:RUNNER_TEMP 'upstream') -Force
+          $torr = Join-Path $env:RUNNER_TEMP 'upstream/VyseTV/torrserver.exe'
+          if (-not (Test-Path $torr)) { throw 'Upstream TorrServer helper is missing' }
+          $binaries = 'packages/torrserver_flutter/binaries'
+          New-Item -ItemType Directory -Force $binaries | Out-Null
+          Copy-Item $torr (Join-Path $binaries 'torrserver.exe') -Force
           flutter pub get
           flutter precache --windows
           ./windows/tool/install-patched-engine.ps1
