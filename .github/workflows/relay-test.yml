@@ -12,36 +12,28 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download OnyzTV zip from Drive
         run: |
-          set -e
           FILEID=12L51ZdSSsjdWE_gnEcqbtZZvdEfOpfpV
           curl -sSL -o /tmp/onyztv.zip "https://drive.usercontent.google.com/download?id=$FILEID&export=download&confirm=t"
           ls -la /tmp/onyztv.zip
-          mkdir -p /tmp/src
+          rm -rf /tmp/src && mkdir -p /tmp/src
           unzip -q /tmp/onyztv.zip -d /tmp/src
-          ls /tmp/src
-          echo "--- onyztv-web/config.js ---"
-          cat /tmp/src/onyztv-web/config.js
-          echo "--- onyztv-web/app.js ---"
-          cat /tmp/src/onyztv-web/app.js
-          echo "--- onyztv/README.md ---"
-          cat /tmp/src/onyztv/README.md
-          echo "--- pubspec top ---"
-          head -80 /tmp/src/onyztv/pubspec.yaml
-          echo "--- web dir ---"
-          ls -la /tmp/src/onyztv/web
-          echo "--- secrets files ---"
-          cat /tmp/src/onyztv/lib/core/platform/tv_secrets.dart
-          echo
-          cat /tmp/src/onyztv/lib/data/catalog/tmdb_key.dart
-          echo
-          cat /tmp/src/onyztv/lib/data/trackers/tracker_keys.dart
-          echo
-          cat /tmp/src/onyztv/lib/data/sources/debrid/debrid_keys.dart
-          echo "--- gitmodules ---"
-          cat /tmp/src/onyztv/.gitmodules
-          echo "--- scripts ---"
-          ls -la /tmp/src/onyztv/scripts /tmp/src/onyztv/tool
-        > /tmp/dump.txt 2>&1 || true
+          {
+            echo "=== TREE onyztv-web"; ls -la /tmp/src/onyztv-web
+            echo "=== config.js"; cat /tmp/src/onyztv-web/config.js
+            echo "=== app.js"; cat /tmp/src/onyztv-web/app.js
+            echo "=== README"; cat /tmp/src/onyztv/README.md
+            echo "=== pubspec"; head -120 /tmp/src/onyztv/pubspec.yaml
+            echo "=== web dir"; ls -la /tmp/src/onyztv/web
+            echo "=== tv_secrets"; cat /tmp/src/onyztv/lib/core/platform/tv_secrets.dart
+            echo "=== tmdb_key"; cat /tmp/src/onyztv/lib/data/catalog/tmdb_key.dart
+            echo "=== tracker_keys"; cat /tmp/src/onyztv/lib/data/trackers/tracker_keys.dart
+            echo "=== debrid_keys"; cat /tmp/src/onyztv/lib/data/sources/debrid/debrid_keys.dart
+            echo "=== gitmodules"; cat /tmp/src/onyztv/.gitmodules
+            echo "=== scripts dir"; ls -la /tmp/src/onyztv/scripts /tmp/src/onyztv/tool
+            echo "=== lib top"; ls /tmp/src/onyztv/lib
+            echo "=== lib/src"; find /tmp/src/onyztv/lib -maxdepth 2 -type d | sort
+            echo "=== DONE"
+          } > /tmp/dump.txt 2>&1
       - name: Push dump
         run: |
           git config user.email "relay@example.com"
