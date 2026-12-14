@@ -10,19 +10,20 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Probe internals 3
+      - name: Probe details
         run: |
           BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
           mkdir -p /tmp/b && cd /tmp/b
           {
             curl -sSL -m 240 -A "Mozilla/5.0" -o VyseTV-Android-arm64.apk "$BASE/VyseTV-Android-arm64.apk" || true
-            curl -sSL -m 240 -A "Mozilla/5.0" -o VyseTV-unsigned.ipa "$BASE/VyseTV-unsigned.ipa" || true
+            curl -sSL -m 300 -A "Mozilla/5.0" -o app.AppImage "$BASE/VyseTV-x86_64.AppImage" || true
+            chmod +x app.AppImage && ./app.AppImage --appimage-extract > /dev/null 2>&1 || true
             python3 "$GITHUB_WORKSPACE/scripts/_probe.py" 2>&1 || true
           } > /tmp/probe.txt 2>&1
       - name: Report
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-inspect3
+          git checkout -b relay-inspect4
           cp /tmp/probe.txt probe.txt
           git add -f probe.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-inspect3
+          git push -f origin HEAD:refs/heads/relay-inspect4
