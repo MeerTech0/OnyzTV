@@ -10,22 +10,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Probe GitLab
+      - name: Probe GitLab downloads
         run: |
           {
-            echo "=== project"; curl -s "https://gitlab.com/api/v4/projects/88971371" | head -c 1500; echo
-            echo "=== releases"; curl -s "https://gitlab.com/api/v4/projects/88971371/releases?per_page=20" | head -c 8000; echo
-            echo "=== tags"; curl -s "https://gitlab.com/api/v4/projects/88971371/repository/tags?per_page=20" | head -c 3000; echo
-            echo "=== pipelines"; curl -s "https://gitlab.com/api/v4/projects/88971371/pipelines?per_page=10" | head -c 2000; echo
-            echo "=== jobs"; curl -s "https://gitlab.com/api/v4/projects/88971371/jobs?per_page=20&scope[]=success" | head -c 4000; echo
-            echo "=== packages"; curl -s "https://gitlab.com/api/v4/projects/88971371/packages?per_page=20" | head -c 2000; echo
-            echo "=== raw README"; curl -sL "https://gitlab.com/ayman707-ux/vysetv/-/raw/main/README.md" | head -c 4000; echo
-            echo "=== pubspec"; curl -sL "https://gitlab.com/ayman707-ux/vysetv/-/raw/main/pubspec.yaml" | head -c 3000; echo
+            echo "=== downloads project"
+            curl -s "https://gitlab.com/api/v4/projects/ayman707-ux%2Fvysetvdownloads" | head -c 1200; echo
+            echo "=== releases"
+            curl -s "https://gitlab.com/api/v4/projects/ayman707-ux%2Fvysetvdownloads/releases?per_page=10" > /tmp/rel.json
+            python3 - <<'PY'
+import json
+try:
+    rels = json.load(open('/tmp/rel.json'))
+except Exception as e:
+    print('ERR', e); rels = []
+for r in rels:
+    print('RELEASE', r.get('tag_name'), r.get('name'), r.get('released_at'))
+    print('  assets:')
+    for a in r.get('assets', {}).get('links', []):
+        print('   -', a.get('name'), '=>', a.get('direct_asset_url'), '|', a.get('url'))
+    print('  sources:', list((r.get('assets', {}).get('sources') or [{}])[0].keys()) if r.get('assets',{}).get('sources') else None)
+PY
+            echo "=== permalink latest headers"
+            curl -sIL "https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/permalink/latest" | grep -iE '^(HTTP|location)' | head -8
           } > /tmp/probe.txt 2>&1
       - name: Report
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-gl
+          git checkout -b relay-gl2
           cp /tmp/probe.txt probe.txt
           git add -f probe.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-gl
+          git push -f origin HEAD:refs/heads/relay-gl2
