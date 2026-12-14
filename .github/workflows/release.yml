@@ -179,47 +179,23 @@ jobs:
         env:
           VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.upstream_version || '1.1.4' }}
         run: |
-          $log = Join-Path $env:RUNNER_TEMP 'onyztv-windows-source.log'
+          $v = $env:VERSION -replace '^onyztv-v',''
+          flutter build windows --release --build-name $v --build-number 2017
+          $source = (Resolve-Path 'build/windows/x64/runner/Release').Path
+          if (-not (Test-Path (Join-Path $source 'onyz_tv.exe'))) { throw 'Flutter did not produce onyz_tv.exe' }
+          $stage = Join-Path $env:RUNNER_TEMP 'OnyzTV'
+          New-Item -ItemType Directory -Force $stage | Out-Null
           New-Item -ItemType Directory -Force dist | Out-Null
-          try {
-            $v = $env:VERSION -replace '^onyztv-v',''
-            flutter build windows --release --build-name $v --build-number 2017 *>&1 | Tee-Object -FilePath $log
-            if ($LASTEXITCODE -ne 0) { throw "Flutter build failed: $LASTEXITCODE" }
-            $source = (Resolve-Path 'build/windows/x64/runner/Release').Path
-            if (-not (Test-Path (Join-Path $source 'onyz_tv.exe'))) { throw 'Flutter did not produce onyz_tv.exe' }
-            $stage = Join-Path $env:RUNNER_TEMP 'OnyzTV'
-            New-Item -ItemType Directory -Force $stage | Out-Null
-            Copy-Item -Path (Join-Path $source '*') -Destination $stage -Recurse -Force
-            Compress-Archive -Path $stage -DestinationPath (Join-Path $PWD 'dist/OnyzTV-Windows.zip') -CompressionLevel Optimal -Force
+          Copy-Item -Path (Join-Path $source '*') -Destination $stage -Recurse -Force
+          Compress-Archive -Path $stage -DestinationPath (Join-Path $PWD 'dist/OnyzTV-Windows.zip') -CompressionLevel Optimal -Force
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress | Out-Null
             $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
-            if (-not (Test-Path $iscc)) {
-              choco install innosetup -y --no-progress | Out-Null
-              $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
-            }
-            & $iscc "/DAppVersion=$v" "/DSource=$source" "/O$PWD/dist" 'windows/installer/onyztv.iss'
-            if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed: $LASTEXITCODE" }
-            if (-not (Test-Path 'dist/OnyzTV-Setup.exe')) { throw 'Installer was not created' }
-          } catch {
-            $_ | Out-String | Add-Content $log
-            throw
-          } finally {
-            if (Test-Path $log) { Copy-Item $log 'dist/windows-source-build.log' -Force }
           }
-      - name: Preserve Windows build diagnostics
-        if: always()
-        run: |
-          New-Item -ItemType Directory -Force ci-report | Out-Null
-          if (Test-Path 'dist/windows-source-build.log') {
-            Copy-Item 'dist/windows-source-build.log' 'ci-report/windows-source-build.log' -Force
-          } else {
-            'Windows build log was not created' | Set-Content 'ci-report/windows-source-build.log'
-          }
-          git config user.name relay
-          git config user.email relay@example.com
-          git checkout --orphan relay-windows-source
-          git add -f ci-report/windows-source-build.log
-          git commit -m 'Windows source-build diagnostic'
-          git push -f origin HEAD:refs/heads/relay-windows-source
+          & $iscc "/DAppVersion=$v" "/DSource=$source" "/O$PWD/dist" 'windows/installer/onyztv.iss'
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed: $LASTEXITCODE" }
+          if (-not (Test-Path 'dist/OnyzTV-Setup.exe')) { throw 'Installer was not created' }
       - uses: actions/upload-artifact@v4
         with:
           name: windows
