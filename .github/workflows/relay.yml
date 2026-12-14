@@ -5,51 +5,47 @@ on:
 permissions:
   contents: write
 jobs:
-  ubu:
-    if: ${{ contains(github.event.head_commit.message, '[relay-p12]') }}
+  lin:
+    if: ${{ contains(github.event.head_commit.message, '[relay-p13]') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Probe 12
-        run: |
-          set +e
-          BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
-          mkdir -p /tmp/b && cd /tmp/b
-          {
-            for f in VyseTV-Android-arm64.apk VyseTV-Windows.zip; do
-              [ -f "$f" ] || curl -sSL -m 300 -A "Mozilla/5.0" -o "$f" "$BASE/$f"
-            done
-            unzip -q -o VyseTV-Android-arm64.apk 'lib/arm64-v8a/libapp.so' 'assets/flutter_assets/AssetManifest.bin' 'AndroidManifest.xml' 'resources.arsc' -d apk
-            cp apk/lib/arm64-v8a/libapp.so libapp.so
-            python3 "$GITHUB_WORKSPACE/scripts/_probe.py" 2>&1
-          } > /tmp/probe12.txt 2>&1
+      - name: Probe linux
+        run: bash scripts/_probe_lin.sh > /tmp/probe_lin.txt 2>&1 || true
       - name: Report
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-p12
-          cp /tmp/probe12.txt probe12.txt
-          git add -f probe12.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-p12
+          git checkout -b relay-p13-lin
+          cp /tmp/probe_lin.txt probe_lin.txt
+          git add -f probe_lin.txt && git commit -m probe || true
+          git push -f origin HEAD:refs/heads/relay-p13-lin
+  mac:
+    if: ${{ contains(github.event.head_commit.message, '[relay-p13]') }}
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe mac
+        run: bash scripts/_probe_mac.sh > /tmp/probe_mac.txt 2>&1 || true
+      - name: Report
+        run: |
+          git config user.email "relay@example.com"; git config user.name "relay"
+          git checkout -b relay-p13-mac
+          cp /tmp/probe_mac.txt probe_mac.txt
+          git add -f probe_mac.txt && git commit -m probe || true
+          git push -f origin HEAD:refs/heads/relay-p13-mac
   win:
-    if: ${{ contains(github.event.head_commit.message, '[relay-p12]') }}
+    if: ${{ contains(github.event.head_commit.message, '[relay-p13]') }}
     runs-on: windows-latest
     steps:
-      - name: Win tools
+      - uses: actions/checkout@v4
+      - name: Probe win
         shell: pwsh
-        run: |
-          $out = @()
-          $out += "date $(Get-Date)"
-          $out += "ISCC6 x86: $(Test-Path '${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe')"
-          $out += "ISCC6 x64: $(Test-Path '${env:ProgramFiles}\Inno Setup 6\ISCC.exe')"
-          $out += "choco: $((Get-Command choco -ErrorAction SilentlyContinue).Source)"
-          $out += "python: $((Get-Command python -ErrorAction SilentlyContinue).Source)"
-          $out += "7z: $(Test-Path '${env:ProgramFiles}-Zipz.exe')"
-          $out | Out-File -Encoding utf8 win_tools.txt
-      - name: Report win
+        run: ./scripts/_probe_win.ps1
+      - name: Report
         shell: bash
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-p12-win
+          git checkout -b relay-p13-win
           cp win_tools.txt win_tools.txt
           git add -f win_tools.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-p12-win
+          git push -f origin HEAD:refs/heads/relay-p13-win
