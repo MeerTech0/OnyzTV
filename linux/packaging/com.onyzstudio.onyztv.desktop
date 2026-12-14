@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=OnyzTV
+Comment=Films, shows, anime, live TV and music
+Exec=onyz_tv
+Icon=onyztv
+Terminal=false
+Categories=AudioVideo;Video;Player;
+Keywords=movies;shows;anime;tv;streaming;video;
+StartupWMClass=com.onyzstudio.onyztv
