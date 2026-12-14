@@ -10,20 +10,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Probe GitLab downloads
+      - name: List release assets
         run: |
-          {
-            echo "=== downloads project"
-            curl -s "https://gitlab.com/api/v4/projects/ayman707-ux%2Fvysetvdownloads" | head -c 1200 || true; echo
-            echo "=== releases"
-            curl -s "https://gitlab.com/api/v4/projects/ayman707-ux%2Fvysetvdownloads/releases?per_page=10" | head -c 20000 || true; echo
-            echo "=== permalink latest headers"
-            curl -sIL "https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/permalink/latest" | grep -iE '^(HTTP|location)' | head -8 || true
-          } > /tmp/probe.txt 2>&1 || true
+          python3 - > /tmp/probe.txt 2>&1 <<'PY' || true
+import json, urllib.request
+url = "https://gitlab.com/api/v4/projects/ayman707-ux%2Fvysetvdownloads/releases?per_page=3"
+req = urllib.request.Request(url, headers={"User-Agent": "curl/8"})
+rels = json.load(urllib.request.urlopen(req, timeout=60))
+for r in rels:
+    print("RELEASE", r["tag_name"], r.get("released_at"))
+    for l in r["assets"]["links"]:
+        print("  LINK", l["name"], "|", l["direct_asset_url"])
+    for s in r["assets"].get("sources", []):
+        print("  SRC", s["format"], s["url"])
+    print("  links_count", len(r["assets"]["links"]))
+PY
       - name: Report
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-gl2
+          git checkout -b relay-assets
           cp /tmp/probe.txt probe.txt
           git add -f probe.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-gl2
+          git push -f origin HEAD:refs/heads/relay-assets
