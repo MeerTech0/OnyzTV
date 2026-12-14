@@ -10,36 +10,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download OnyzTV zip from Drive
+      - name: Download & inspect
         run: |
           FILEID=12L51ZdSSsjdWE_gnEcqbtZZvdEfOpfpV
           curl -sSL -o /tmp/onyztv.zip "https://drive.usercontent.google.com/download?id=$FILEID&export=download&confirm=t"
-          ls -la /tmp/onyztv.zip
-          rm -rf /tmp/src && mkdir -p /tmp/src
-          unzip -q /tmp/onyztv.zip -d /tmp/src
+          rm -rf /tmp/src && mkdir -p /tmp/src && unzip -q /tmp/onyztv.zip -d /tmp/src
           {
-            echo "=== TREE onyztv-web"; ls -la /tmp/src/onyztv-web
-            echo "=== config.js"; cat /tmp/src/onyztv-web/config.js
-            echo "=== app.js"; cat /tmp/src/onyztv-web/app.js
-            echo "=== README"; cat /tmp/src/onyztv/README.md
-            echo "=== pubspec"; head -120 /tmp/src/onyztv/pubspec.yaml
-            echo "=== web dir"; ls -la /tmp/src/onyztv/web
-            echo "=== tv_secrets"; cat /tmp/src/onyztv/lib/core/platform/tv_secrets.dart
-            echo "=== tmdb_key"; cat /tmp/src/onyztv/lib/data/catalog/tmdb_key.dart
-            echo "=== tracker_keys"; cat /tmp/src/onyztv/lib/data/trackers/tracker_keys.dart
-            echo "=== debrid_keys"; cat /tmp/src/onyztv/lib/data/sources/debrid/debrid_keys.dart
-            echo "=== gitmodules"; cat /tmp/src/onyztv/.gitmodules
-            echo "=== scripts dir"; ls -la /tmp/src/onyztv/scripts /tmp/src/onyztv/tool
-            echo "=== lib top"; ls /tmp/src/onyztv/lib
-            echo "=== lib/src"; find /tmp/src/onyztv/lib -maxdepth 2 -type d | sort
-            echo "=== DONE"
-          } > /tmp/dump.txt 2>&1
-      - name: Push dump
+            echo '=== .gitignore'; cat /tmp/src/onyztv/.gitignore
+            echo '=== make_release.py'; cat /tmp/src/onyztv/scripts/make_release.py
+            echo '=== workflow-like files'; find /tmp/src -path '*/.github/*' -o -name '*.yml' -o -name '*.yaml' | grep -v pubspec | head -60
+            echo '=== secret scan'; grep -rIlE 'BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|xox[baprs]-' /tmp/src/onyztv /tmp/src/onyztv-web 2>/dev/null | head -30 || true
+            echo '=== suspicious files'; find /tmp/src \( -iname '*.p12' -o -iname '*.jks' -o -iname '*.keystore' -o -iname 'key.properties' -o -iname '*.pem' -o -iname '*.mobileprovision' -o -iname 'GoogleService-Info.plist' -o -iname 'google-services.json' -o -iname '.env*' -o -iname 'server_config*.dart' -o -iname '*.apk' -o -iname '*.aab' -o -iname '*.exe' \) | head -40
+            echo '=== third_party'; ls -la /tmp/src/onyztv/third_party 2>&1 || true
+            echo '=== onyztv-web files'; find /tmp/src/onyztv-web -type f | sort
+            echo '=== branding/assets layout'; find /tmp/src/onyztv/branding /tmp/src/onyztv/assets -maxdepth 2 | sort
+            echo '=== flutter web/index.html'; cat /tmp/src/onyztv/web/index.html
+            echo '=== website index.html'; cat /tmp/src/onyztv-web/index.html
+            echo '=== make_update.py head'; head -200 /tmp/src/onyztv/scripts/make_update.py
+            echo '=== lib/data/updates'; ls -la /tmp/src/onyztv/lib/data/updates; head -80 /tmp/src/onyztv/lib/data/updates/*.dart
+            echo '=== ignored check'; rm -rf /tmp/igncheck && mkdir -p /tmp/igncheck && cd /tmp/igncheck && git init -q && cp /tmp/src/onyztv/.gitignore . && mkdir -p t && cd /tmp/src/onyztv && git -C /tmp/igncheck add -A --dry-run . 2>/dev/null | head -2 || true
+          } > /tmp/info.md 2>&1
+          # ignore check: use a throwaway git repo where we copy the package
+          rm -rf /tmp/ignrepo && mkdir -p /tmp/ignrepo && cp -a /tmp/src/onyztv/. /tmp/ignrepo/ && cd /tmp/ignrepo && git init -q && git add -A 2>/dev/null; git status --ignored --porcelain 2>/dev/null | grep '^!!' | head -100 > /tmp/ignored.txt; echo "=== IGNORED COUNT: $(wc -l < /tmp/ignored.txt)" >> /tmp/info.md; echo '=== IGNORED SAMPLE' >> /tmp/info.md; cat /tmp/ignored.txt >> /tmp/info.md; echo "=== staged file count: $(git ls-files | wc -l)" >> /tmp/info.md
+      - name: Push info
         run: |
           git config user.email "relay@example.com"
           git config user.name "relay"
-          git checkout -b relay-info
-          cp /tmp/dump.txt info-dump.txt
-          git add -f info-dump.txt
-          git commit -m "info dump" || true
-          git push -f origin HEAD:refs/heads/relay-info
+          git checkout -b relay-info2
+          cp /tmp/info.md info-dump.md
+          git add -f info-dump.md
+          git commit -m "info dump 2" || true
+          git push -f origin HEAD:refs/heads/relay-info2
