@@ -1,36 +1,63 @@
-import subprocess, re, os, zipfile
+import subprocess, re, os, zipfile, tarfile, tempfile
 
-def sh(c, timeout=600):
+def sh(c, timeout=900):
     try:
-        return subprocess.run(c, shell=True, capture_output=True, text=True, timeout=timeout).stdout
+        r = subprocess.run(c, shell=True, capture_output=True, text=True, timeout=timeout)
+        return r.stdout + (r.stderr if r.returncode else '')
     except Exception as e:
         return f"ERR {e}"
 
-print("=== APK resources: icon + label entries")
-out = sh("BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); $BT/aapt2 dump resources /tmp/b/VyseTV-Android-arm64.apk 2>/dev/null | grep -A6 -E 'mipmap/ic_launcher|drawable/tv_banner|string/app_name|drawable/ic_notification' | head -80")
-print(out)
+def strings_of(path, minlen=5):
+    try:
+        data = open(path,'rb').read()
+    except Exception as e:
+        return []
+    return [m.group().decode('utf-8','ignore') for m in re.finditer(rb'[\x20-\x7e]{%d,}' % minlen, data)]
 
-print("=== APK resources.arsc has VyseTV?")
-sh("cd /tmp/b && rm -rf apkx && mkdir apkx && cd apkx && unzip -q ../VyseTV-Android-arm64.apk resources.arsc AndroidManifest.xml assets/flutter_assets/assets/brand/* 2>/dev/null")
-data = open('/tmp/b/apkx/resources.arsc','rb').read()
-for term in [b'VyseTV', 'VyseTV'.encode('utf-16le'), b'vyse_tv', b'com.vyse.vyse_tv']:
-    idxs = [m.start() for m in re.finditer(re.escape(term), data)][:5]
-    print(term[:20], "count", data.count(term), "first", idxs)
-man = open('/tmp/b/apkx/AndroidManifest.xml','rb').read()
-for term in [b'VyseTV', b'vyse_tv', b'VyseTV'.encode('utf-16le')]:
-    print("manifest", term[:20], man.count(term))
+def survey(label, path, patterns):
+    print(f"----- {label}: {path}")
+    if not os.path.exists(path):
+        print("  MISSING"); return
+    ss = strings_of(path)
+    print("  total strings:", len(ss), "size", os.path.getsize(path))
+    for pat in patterns:
+        hits = sorted(set(s for s in ss if pat.lower() in s.lower()))
+        print(f"  [{pat}] unique={len(hits)}")
+        for h in hits[:60]:
+            print("    ", h[:160])
+    # raw byte counts
+    data = open(path,'rb').read()
+    for pat in patterns:
+        for enc in (pat.encode(), pat.encode('utf-16le')):
+            c = data.count(enc)
+            if c: print(f"   rawcount {pat!r} {'u16' if len(enc)>len(pat) else 'u8'} = {c}")
 
-print("=== APK brand assets present")
-print(sh("unzip -l /tmp/b/VyseTV-Android-arm64.apk | grep -E 'assets/brand|ic_notification|launch_background|res/.*\\.png' | head -40"))
+print("===== ANDROID")
+work = '/tmp/w'
+sh(f"rm -rf {work} && mkdir -p {work}/apk && cd {work} && unzip -q /tmp/b/VyseTV-Android-arm64.apk 'lib/*' 'assets/flutter_assets/assets/brand/*' 'AndroidManifest.xml' 'resources.arsc' -d apk")
+survey("APK libapp.so", f"{work}/apk/lib/arm64-v8a/libapp.so", ["VyseTV","vyse_tv","com.vyse","vysetv","vyse","VYSE","updates.","accounts.","vsystv"])
+survey("Manifest", f"{work}/apk/AndroidManifest.xml", ["VyseTV","vyse","onyz"])
+survey("arsc", f"{work}/apk/resources.arsc", ["VyseTV","vyse"])
+print("  brand files:", os.listdir(f"{work}/apk/assets/flutter_assets/assets/brand") if os.path.exists(f"{work}/apk/assets/flutter_assets/assets/brand") else None)
+print("  apk libs:", sorted(os.listdir(f"{work}/apk/lib/arm64-v8a"))[:80])
 
-print("=== app.so hosts/strings relevant")
-out = sh("strings -n 5 /tmp/b/apkex/lib/arm64-v8a/libapp.so | grep -iE 'vyse|onyz|updates\\.|accounts\\.|vsystv|party\\.|https://[a-z0-9.-]+\\.(cc|com|app|tv|org|net)' | grep -vE 'flutter|github|docs\\.|pub\\.dev|w3\\.org|example|schema|wikimedia|json-schema' | sort -u | head -100")
-print(out)
+print("===== APPIMAGE")
+sh("cd /tmp/b && rm -rf squashfs-root && chmod +x app.AppImage && ./app.AppImage --appimage-extract >/dev/null 2>&1")
+ai = '/tmp/b/squashfs-root'
+print(sh(f"ls -la {ai} && find {ai} -maxdepth 4 -name '*.so' | grep -iE 'app|flutter' | head && find {ai}/usr/share/icons -type f | head -20"))
+print(sh(f"cat {ai}/vyse_tv 2>/dev/null | head -c 0; for f in {ai}/vyse_tv {ai}/lib/libapp.so {ai}/data/flutter_assets/assets/brand/vysetv_mark.png; do ls -la $f 2>/dev/null; done"))
+survey("AppImage libapp.so", f"{ai}/lib/libapp.so", ["VyseTV","vyse_tv","com.vyse","vysetv","VYSE","updates."])
+survey("AppImage vyse_tv", f"{ai}/vyse_tv", ["VyseTV","vyse_tv","com.vyse","vyse"])
+print("  desktop:", sh(f"cat {ai}/*.desktop").strip())
+print("  vysetv.sh head:", sh(f"head -20 {ai}/vysetv.sh").strip())
+print("  brand:", os.listdir(f"{ai}/data/flutter_assets/assets/brand") if os.path.exists(f"{ai}/data/flutter_assets/assets/brand") else None)
 
-print("=== app.so count of case strings")
-out = sh("strings -n 5 /tmp/b/apkex/lib/arm64-v8a/libapp.so | awk '{c[$0]++} END{}' ; for s in VyseTV vyse_tv vysetv VYSE_; do printf '%-10s %s\\n' \"$s\" \"$(grep -ao \"$s\" /tmp/b/apkex/lib/arm64-v8a/libapp.so | wc -l)\"; done")
-print(out)
+print("===== IPA")
+sh("cd /tmp/b && rm -rf ipa && mkdir ipa && cd ipa && unzip -q ../VyseTV-unsigned.ipa 'Payload/*.app/Info.plist' 'Payload/*.app/AppIcon*' 'Payload/*.app/Frameworks/App.framework/*' 2>/dev/null; ls -la Payload/Runner.app/ 2>/dev/null; find Payload -name 'App' -o -name '*.png' | head -20")
+survey("IPA App framework", "/tmp/b/ipa/Payload/Runner.app/Frameworks/App.framework/App", ["VyseTV","vyse_tv","com.vyse","vysetv","VYSE","updates.","vyse"])
+print("IPA flutter_assets path:", sh("cd /tmp/b && unzip -l VyseTV-unsigned.ipa | grep -E 'brand/|flutter_assets' | head -12").strip())
 
-print("=== AppImage: desktop/icon paths + brand assets + libapp")
-out = sh("""cd /tmp/b && ls -la squashfs-root/ && find squashfs-root/usr/share -maxdepth 5 | head -20 && echo --- && readlink squashfs-root/AppRun || true && head -30 squashfs-root/vysetv.sh && echo --- && find squashfs-root -name 'libapp.so' -o -name 'app.so' -o -name '*.desktop' | head && echo --- && find squashfs-root/data/flutter_assets/assets/brand -type f | head""")
-print(out)
+print("===== IPK")
+ipk = "/tmp/b/ipk"; sh(f"rm -rf {ipk} && mkdir -p {ipk} && cd {ipk} && ar x /tmp/b/VyseTV-LG-webOS26.ipk && mkdir c d && tar xzf control.tar.gz -C c 2>/dev/null; tar xzf data.tar.gz -C d 2>/dev/null; ls -la c; cat c/control 2>/dev/null | head; cat c/packageinfo.json 2>/dev/null | head -c 800; echo; cat d/usr/palm/applications/*/appinfo.json 2>/dev/null | head -40; find d -iname '*signature*' -o -iname '*.sig' | head; ls d/usr/palm/packages/*/ 2>/dev/null")
+print("===== TPK sig")
+print(sh("unzip -l /tmp/b/VyseTV-Samsung-Tizen6.5.tpk | grep -iE 'sign|manifest|icon|png' | head -20"))
