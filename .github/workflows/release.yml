@@ -4,9 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       upstream_version:
-        description: Upstream VyseTV release to rebrand
+        description: Upstream release version to rebrand
         required: true
         default: '1.1.4'
+      publish_tag:
+        description: Existing GitHub release tag to update (optional)
+        required: false
+        default: ''
   push:
     tags:
       - 'onyztv-v*'
@@ -164,10 +168,10 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.ref_type == 'tag'
-    # Windows/Linux/webOS releases remain publishable without Android signing
-    # secrets; Android is an independent job and its APKs join when configured.
-    needs: [linux, webos, windows]
+    if: ${{ always() && (github.ref_type == 'tag' || inputs.publish_tag != '') && needs.linux.result == 'success' && needs.webos.result == 'success' && needs.windows.result == 'success' }}
+    # Publish the desktop/TV assets even when Android signing is unavailable;
+    # successful Android artifacts join automatically when its signing secrets exist.
+    needs: [android, linux, webos, windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
@@ -177,6 +181,8 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          name: OnyzTV ${{ github.ref_name }}
+          tag_name: ${{ inputs.publish_tag || github.ref_name }}
+          name: OnyzTV ${{ inputs.publish_tag || github.ref_name }}
           generate_release_notes: true
+          overwrite_files: true
           files: dist/*
