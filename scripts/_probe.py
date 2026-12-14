@@ -1,35 +1,64 @@
-import zipfile, re, os, struct
+import zipfile, re, struct, hashlib, zlib
 
 B='/tmp/b'
-so = open(f'{B}/libapp.so','rb').read()
-print("== intro letter cluster search")
-for target in [bytes([0x82])+b'V'+bytes([0x82])+b'y'+bytes([0x82])+b's'+bytes([0x82])+b'e'+bytes([0x82])+b'T'+bytes([0x82])+b'V', bytes([0x82])+b'y'+bytes([0x82])+b's'+bytes([0x82])+b'e']:
-    print(repr(target), so.count(target), [m.start() for m in re.finditer(re.escape(target), so)][:5])
-print("== asset strings")
-for s in [b'assets/brand/vyse_helm.svg', b'assets/brand/vyse_mark.svg']:
-    print(s, so.count(s))
-print("== update URLs")
-for s in [b'https://updates.vysetv.cc/latest.json', b'https://62-83-94-66.sslip.io/updates/latest.json', b'https://62-83-94-66.sslip.io/plugins/index.json', b'https://62-83-94-66.sslip.io/api/vyse/hello', b'https://vysetv.cc/assets/icon-512.png', b'https://vysetv.cc']:
-    idxs = [m.start() for m in re.finditer(re.escape(s), so)]
-    print(f"  {s!r}: {len(idxs)} @ {idxs[:3]}")
-    for i in idxs[:2]:
-        print("     hex pre:", so[max(0,i-4):i].hex(), "post:", so[i+len(s):i+len(s)+4].hex())
-print("== vysetv scheme")
-print("  vysetv:// count:", so.count(b'vysetv://'), " vysetv-phone:", so.count(b'vysetv-phone'), " vyse-book://:", so.count(b'vyse-book://'))
-man = open(f'{B}/apk/AndroidManifest.xml','rb').read()
-print("  label utf16:", man.count('VyseTV'.encode('utf-16le')), "scheme utf16:", man.count('vysetv'.encode('utf-16le')), "scheme ascii:", man.count(b'vysetv'))
-az = zipfile.ZipFile(f'{B}/VyseTV-Android-arm64.apk')
-print("  brand entries:", [(n, az.getinfo(n).compress_type, az.getinfo(n).file_size) for n in az.namelist() if 'brand/' in n])
-def dims(d): return struct.unpack('>II', d[16:24])
-for n in ['res/9w.png','res/yn.png','res/FS.png','res/RJ.png','res/o-.png','res/9n.png']:
-    print("  ", n, dims(az.read(n)), az.getinfo(n).compress_type)
-wz = zipfile.ZipFile(f'{B}/VyseTV-Windows.zip')
-exe = wz.read('VyseTV/vyse_tv.exe')
-for pat in ['VyseTV','vyse_tv','vyse_tv.exe','com.vyse','Software\\VyseTV']:
-    print("  exe u16", repr(pat), exe.count(pat.encode('utf-16le')), "ascii", exe.count(pat.encode()))
-wso = wz.read('VyseTV/data/app.so')
-print("  win so intro cluster:", wso.count(bytes([0x82])+b'V'+bytes([0x82])+b'y'+bytes([0x82])+b's'+bytes([0x82])+b'e'+bytes([0x82])+b'T'+bytes([0x82])+b'V'))
-print("  win so VyseTV:", wso.count(b'VyseTV'), "vyse_tv:", wso.count(b'vyse_tv'))
-wam = wz.read('VyseTV/data/flutter_assets/AssetManifest.bin')
-print("  win AssetManifest brand strings:", re.findall(rb'assets/brand/[a-z_.]+', wam))
-print("  win zip brand paths:", [n for n in wz.namelist() if 'brand/' in n])
+def load_apk_so():
+    z=zipfile.ZipFile(f'{B}/VyseTV-Android-arm64.apk')
+    return z.read('lib/arm64-v8a/libapp.so')
+
+so = load_apk_so()
+print("so size", len(so))
+
+# 1) single-char string encoding check
+for pat in [b'\x82V', b'\x82y', b'\x82s', b'\x82e', b'\x82T']:
+    idx=[m.start() for m in re.finditer(re.escape(pat), so)]
+    print(f"{pat!r}: {len(idx)} occurrences; first ctx:", [so[max(0,i-12):i+14] for i in idx[:3]])
+
+seq = b'\x82V\x82y\x82s\x82e\x82T\x82V'
+print("contiguous intro letters seq:", so.count(seq), [m.start() for m in re.finditer(re.escape(seq), so)][:3])
+# maybe stored with separators? look for \x82V near \x82y
+for m in re.finditer(rb'\x82V', so):
+    i=m.start(); seg=so[i:i+40]
+    if b'y' in seg[:12] and b's' in seg[:20]:
+        print("  cluster at", i, seg)
+
+# where is VyseTV string? are letters near?
+i = so.find(b'VyseTV')
+print("first VyseTV at", i, so[max(0,i-20):i+30])
+
+# 2) update public key string
+key=b'040e137dd4731029da56b8963caab9dcf29ff2f40b4a96702f20c1c8fa4656515359f133bca28dcc3887df9f8258240857dd543499f999c5548ad4653bd12cfd88'
+print("updatePublicKey hex count:", so.count(key), "@", [m.start() for m in re.finditer(re.escape(key), so)][:3])
+print("update key len", len(key))
+
+# 3) manifest utf16
+z=zipfile.ZipFile(f'{B}/VyseTV-Android-arm64.apk')
+man=z.read('AndroidManifest.xml')
+print("manifest utf16 VyseTV:", man.count('VyseTV'.encode('utf-16le')), "utf16 vysetv:", man.count('vysetv'.encode('utf-16le')), "ascii vysetv:", man.count(b'vysetv'))
+
+# 4) dex check
+for dn in ['classes.dex','classes2.dex']:
+    dex=z.read(dn)
+    print(dn, "size", len(dex), "magic", dex[:8])
+    print("  com/vyse:", dex.count(b'com/vyse'), "com.vyse:", dex.count(b'com.vyse'), "vyse_tv:", dex.count(b'vyse_tv'), "VyseTV:", dex.count(b'VyseTV'))
+    # check header checksum validity
+    stored_sig = dex[12:32]; stored_sum = struct.unpack('<I', dex[8:12])[0]
+    calc_sig = hashlib.sha1(dex[32:]).digest()
+    calc_sum = zlib.adler32(dex[12:]) & 0xffffffff
+    print("  sha1 ok:", stored_sig == calc_sig, "adler ok:", stored_sum == calc_sum)
+    # patch test in memory
+    d2 = dex.replace(b'com/vyse', b'com/onyz').replace(b'com.vyse', b'com.onyz')
+    d2 = d2.replace(b'vyse_tv', b'onyz_tv')
+    # recompute signature+checksum
+    ba = bytearray(d2)
+    ba[12:32] = hashlib.sha1(bytes(ba[32:])).digest()
+    ba[8:12] = struct.pack('<I', zlib.adler32(bytes(ba[12:])) & 0xffffffff)
+    print("  patched counts: com/vyse:", ba.count(b'com/vyse'), "com/onyz:", ba.count(b'com/onyz'))
+    # validate structure via dexdump at caller (write to file)
+    open(f'{B}/{dn}.patched','wb').write(bytes(ba))
+
+# 5) resources.arsc vyse contexts
+arsc=z.read('resources.arsc')
+for m in re.finditer(rb'vyse', arsc):
+    i=m.start(); print("  arsc ctx:", arsc[max(0,i-30):i+40])
+for m in re.finditer('vyse'.encode('utf-16le'), arsc):
+    i=m.start(); print("  arsc u16 ctx:", arsc[max(0,i-30):i+50])
