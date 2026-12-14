@@ -1,0 +1,249 @@
+name: Release OnyzTV
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_version:
+        description: Upstream release version to rebrand
+        required: true
+        default: '1.1.4'
+      publish_tag:
+        description: Existing GitHub release tag to update (optional)
+        required: false
+        default: ''
+  push:
+    tags:
+      - 'onyztv-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64, armv7, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install packaging tools
+        run: |
+          python -m pip install --upgrade pillow
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar -o "$RUNNER_TEMP/apktool.jar"
+          printf '#!/usr/bin/env bash\nexec java -jar "$RUNNER_TEMP/apktool.jar" "$@"\n' > "$RUNNER_TEMP/apktool"
+          chmod +x "$RUNNER_TEMP/apktool"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Prepare private Android signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo 'Configure repository Actions secrets before releasing Android.'; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" && test -n "$ANDROID_KEY_PASSWORD" && test -n "$ANDROID_KEY_ALIAS"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/onyztv-release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/onyztv-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+      - name: Select release version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then v="${GITHUB_REF_NAME#onyztv-v}"; else v="${{ inputs.upstream_version || '1.1.4' }}"; fi
+          echo "value=$v" >> "$GITHUB_OUTPUT"
+      - name: Download and change Android application identity
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          mkdir -p dist work
+          URL="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v${VERSION}/downloads/VyseTV-Android-${{ matrix.abi }}.apk"
+          echo "Downloading $URL"
+          curl -fSL --retry 8 --retry-all-errors --retry-delay 5 -A 'Mozilla/5.0' "$URL" -o work/upstream.apk
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          echo "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)" >> "$GITHUB_PATH"
+          chmod +x scripts/rebrand_android_package.sh
+          AAPT="$BT/aapt" scripts/rebrand_android_package.sh work/upstream.apk work/identified.apk work/apktool
+          "$BT/aapt" dump badging work/identified.apk | head -3
+      - name: Rebrand, align and sign APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          bash scripts/rebrand_apk_res.sh work/vector android/app/src/main/res/drawable/ic_notification.xml work/notif
+          python scripts/release_android.py \
+            --in work/identified.apk --out "dist/OnyzTV-Android-${{ matrix.abi }}.apk" \
+            --brand rebrand --notif work/notif/ic_notification.bin.xml \
+            --aapt2 "$BT/aapt2" --zipalign "$BT/zipalign" --apksigner "$BT/apksigner" \
+            --keystore "$RUNNER_TEMP/onyztv-release.jks" --ks-pass "$ANDROID_KEYSTORE_PASSWORD" \
+            --key-pass "$ANDROID_KEY_PASSWORD" --ks-alias "$ANDROID_KEY_ALIAS" \
+            --banner android/app/src/main/res/drawable-xhdpi/tv_banner.png \
+            --icon rebrand/onyztv_icon.png --align-out work/aligned.apk
+          "$BT/aapt" dump badging "dist/OnyzTV-Android-${{ matrix.abi }}.apk" | grep -F "package: name='com.onyzstudio.onyztv'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ matrix.abi }}
+          path: dist/*.apk
+          if-no-files-found: error
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and rebrand AppImage
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.upstream_version || '1.1.4' }}
+        run: |
+          VERSION="${VERSION#onyztv-v}"
+          mkdir -p dist
+          curl -fL --retry 3 "https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v${VERSION}/downloads/VyseTV-${{ matrix.arch }}.AppImage" -o /tmp/upstream.AppImage
+          bash scripts/release_linux.sh "${{ matrix.arch }}" /tmp/upstream.AppImage "dist/OnyzTV-${{ matrix.arch }}.AppImage" "$GITHUB_WORKSPACE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+  webos:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include:
+          - variant: webOS26
+            input: VyseTV-LG-webOS26.ipk
+          - variant: webOS4-to-25
+            input: VyseTV-LG-webOS4-to-25.ipk
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rebrand webOS package
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.upstream_version || '1.1.4' }}
+        run: |
+          VERSION="${VERSION#onyztv-v}"
+          mkdir -p dist
+          curl -fL --retry 3 "https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v${VERSION}/downloads/${{ matrix.input }}" -o /tmp/upstream.ipk
+          python scripts/rebrand.py ipk --in /tmp/upstream.ipk --out "dist/OnyzTV-LG-${{ matrix.variant }}.ipk" --brand rebrand --webos-dir webos/meta --version "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webos-${{ matrix.variant }}
+          path: dist/*.ipk
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.1'
+          channel: stable
+          cache: true
+      - name: Restore dependencies and patched Windows engine
+        shell: pwsh
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.upstream_version || '1.1.4' }}
+        run: |
+          $v = $env:VERSION -replace '^onyztv-v',''
+          Copy-Item 'lib/data/server_config.example.dart' 'lib/data/server_config.dart' -Force
+          # The old release archive still carries the TorrServer helper until
+          # its upstream source release is restored; all app/Dart code is built here.
+          $archive = Join-Path $env:RUNNER_TEMP 'upstream-windows.zip'
+          Invoke-WebRequest "https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v$v/downloads/VyseTV-Windows.zip" -OutFile $archive
+          Expand-Archive -LiteralPath $archive -DestinationPath (Join-Path $env:RUNNER_TEMP 'upstream') -Force
+          $torr = Join-Path $env:RUNNER_TEMP 'upstream/VyseTV/torrserver.exe'
+          if (-not (Test-Path $torr)) { throw 'Upstream TorrServer helper is missing' }
+          $binaries = 'packages/torrserver_flutter/binaries'
+          New-Item -ItemType Directory -Force $binaries | Out-Null
+          Copy-Item $torr (Join-Path $binaries 'torrserver.exe') -Force
+          flutter pub get
+          flutter precache --windows
+          ./windows/tool/install-patched-engine.ps1
+      - name: Build OnyzTV from source (includes the OnyzTV intro wordmark)
+        shell: pwsh
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.upstream_version || '1.1.4' }}
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'onyztv-windows-source.log'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          try {
+            $v = $env:VERSION -replace '^onyztv-v',''
+            flutter build windows --release --build-name $v --build-number 2017 *>&1 | Tee-Object -FilePath $log
+            if ($LASTEXITCODE -ne 0) { throw "Flutter build failed: $LASTEXITCODE" }
+            $source = (Resolve-Path 'build/windows/x64/runner/Release').Path
+            if (-not (Test-Path (Join-Path $source 'onyz_tv.exe'))) { throw 'Flutter did not produce onyz_tv.exe' }
+            $stage = Join-Path $env:RUNNER_TEMP 'OnyzTV'
+            New-Item -ItemType Directory -Force $stage | Out-Null
+            Copy-Item -Path (Join-Path $source '*') -Destination $stage -Recurse -Force
+            Compress-Archive -Path $stage -DestinationPath (Join-Path $PWD 'dist/OnyzTV-Windows.zip') -CompressionLevel Optimal -Force
+            $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+            if (-not (Test-Path $iscc)) {
+              choco install innosetup -y --no-progress | Out-Null
+              $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+            }
+            & $iscc "/DAppVersion=$v" "/DSource=$source" "/O$PWD/dist" 'windows/installer/onyztv.iss'
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed: $LASTEXITCODE" }
+            if (-not (Test-Path 'dist/OnyzTV-Setup.exe')) { throw 'Installer was not created' }
+          } catch {
+            $_ | Out-String | Add-Content $log
+            throw
+          } finally {
+            if (Test-Path $log) { Copy-Item $log 'dist/windows-source-build.log' -Force }
+          }
+      - name: Preserve Windows build diagnostics
+        if: always()
+        run: |
+          New-Item -ItemType Directory -Force ci-report | Out-Null
+          if (Test-Path 'dist/windows-source-build.log') {
+            Copy-Item 'dist/windows-source-build.log' 'ci-report/windows-source-build.log' -Force
+          } else {
+            'Windows build log was not created' | Set-Content 'ci-report/windows-source-build.log'
+          }
+          git config user.name relay
+          git config user.email relay@example.com
+          git checkout --orphan relay-windows-source
+          git add -f ci-report/windows-source-build.log
+          git commit -m 'Windows source-build diagnostic'
+          git push -f origin HEAD:refs/heads/relay-windows-source
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/OnyzTV-Setup.exe
+            dist/OnyzTV-Windows.zip
+          if-no-files-found: error
+
+  publish:
+    if: ${{ always() && (github.ref_type == 'tag' || inputs.publish_tag != '') && needs.linux.result == 'success' && needs.webos.result == 'success' && needs.windows.result == 'success' }}
+    # Publish the desktop/TV assets even when Android signing is unavailable;
+    # successful Android artifacts join automatically when its signing secrets exist.
+    needs: [android, linux, webos, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.publish_tag || github.ref_name }}
+          name: OnyzTV ${{ inputs.publish_tag || github.ref_name }}
+          generate_release_notes: true
+          overwrite_files: true
+          files: dist/*

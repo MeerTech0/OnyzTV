@@ -1,0 +1,4 @@
+Building Windows application...                                 
+download: https://github.com/webrtc-sdk/libwebrtc/releases/download/libwebrtc.m150.7871.07/libwebrtc-win-x64-release.zip
+Building Windows application...                                   240.8s
+√ Built build\windows\x64\runner\Release\onyz_tv.exe

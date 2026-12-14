@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ONYZTV — Every Screen. One Cinema. | Created by Onyz Studio</title>
+  <meta name="description" content="OnyzTV — Created by Onyz Studio (Founder: Sameer). Native 4K HDR mpv streaming hub for Windows, Android, Android TV, macOS, Linux, and iOS." />
+  <meta property="og:title" content="ONYZTV — Every Screen. One Cinema." />
+  <meta property="og:description" content="Movies, shows, anime, live TV, music, manga, novels & audiobooks in one native 4K HDR app. Free & open source." />
+  <meta property="og:image" content="/assets/panther-512.png" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Waveform Navbar -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#" class="brand">
+        <img src="/assets/panther-512.png" alt="OnyzTV Logo" />
+        <span>ONYZ<span class="dim">TV</span></span>
+      </a>
+
+      <ul class="nav-links">
+        <li><a href="#features">Features</a></li>
+        <li><a href="#downloads">Downloads</a></li>
+        <li><a href="#about">About</a></li>
+        <li><a href="#faq">FAQ</a></li>
+      </ul>
+
+      <a href="#downloads" class="pill-ghost">Get OnyzTV</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Waveform Hero -->
+    <section class="hero">
+      <div class="hero-rays" aria-hidden="true"></div>
+      <div class="container">
+        <div class="hero-badge">
+          <img src="/assets/panther-512.png" alt="Onyz Studio" />
+          <span>Created by Onyz Studio · Founder: Sameer</span>
+        </div>
+
+        <h1 class="wf-heading">
+          EVERY <span class="dim">SCREEN</span><br />
+          INTO <span class="dim">CINEMA</span>
+        </h1>
+
+        <p class="hero-sub">
+          Your media deserves more than a basic player.<br />
+          Movies, shows, anime, live TV, music, manga &amp; audiobooks — in true 4K HDR.
+        </p>
+
+        <div class="hero-cta-wrap">
+          <div class="hero-cta-row">
+            <a id="hero-download-btn" href="#downloads" class="pill-white">
+              <span id="hero-download-text">Download OnyzTV</span>
+            </a>
+            <a href="#downloads" class="pill-ghost">All Platforms</a>
+          </div>
+          <p id="hero-meta" class="hero-caption">
+            Version <strong>v1.1.4</strong> · Free &amp; Open Source (GPL-3.0) · <strong>Created by Onyz Studio</strong>
+          </p>
+        </div>
+
+        <!-- Signature Waveform Vertical Bar Strip -->
+        <div id="waveform-bars" class="waveform-bars" aria-hidden="true"></div>
+
+        <!-- Waveform Faded Tech Strip -->
+        <div class="logo-strip-wrap">
+          <div class="logo-strip">
+            <span>MPV</span>
+            <span>FFMPEG</span>
+            <span>LIBASS</span>
+            <span>ANIME4K</span>
+            <span>WHISPER.CPP</span>
+            <span>TMDB</span>
+            <span>ANILIST</span>
+            <span>PLEX</span>
+            <span>JELLYFIN</span>
+            <span>STREMIO</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHAT IT DOES (Waveform Stacked Horizontal Cards) -->
+    <section id="features" class="wf-section">
+      <div class="container">
+        <div class="section-header">
+          <span class="wf-dash"></span>
+          <h2 class="wf-heading">WHAT <span class="dim">IT DOES</span></h2>
+        </div>
+
+        <div class="feature-stack">
+          <article class="feature-row">
+            <div class="feature-copy">
+              <span class="wf-dash left"></span>
+              <h3>NATIVE 4K HDR PLAYER</h3>
+              <p>
+                Built directly on a native mpv video surface underneath the interface — not copied into a software texture. Real 4K HDR10 output, automatic SDR tone-mapping, 10-bit HEVC GPU decoding, refresh-rate matching, and lossless 7.1 TrueHD / DTS-HD / Atmos passthrough.
+              </p>
+              <a href="#downloads" class="pill-ghost">Download Now</a>
+            </div>
+            <div class="feature-visual fv-1">
+              <div class="fv-top">
+                <span class="fv-kicker">01 · VIDEO ENGINE</span>
+                <img src="/assets/panther-512.png" alt="" class="fv-mark" />
+              </div>
+              <div class="fv-center">TRUE 4K <span>HDR10</span><br />ATMOS <span>7.1 PASS</span></div>
+              <div class="fv-pills">
+                <span class="fv-pill amber">DirectComposition</span>
+                <span class="fv-pill">Wayland Plane</span>
+                <span class="fv-pill">Anime4K</span>
+                <span class="fv-pill">NVScaler</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feature-row">
+            <div class="feature-copy">
+              <span class="wf-dash left"></span>
+              <h3>AI SUBTITLE SYNC</h3>
+              <p>
+                Full libass ASS typography and legacy SRT codepages paired with built-in Silero VAD and whisper.cpp. OnyzTV listens to spoken dialogue locally on your device and automatically aligns drifting subtitles without uploading anything to the cloud.
+              </p>
+              <a href="#downloads" class="pill-ghost">Download Now</a>
+            </div>
+            <div class="feature-visual fv-2">
+              <div class="fv-top">
+                <span class="fv-kicker">02 · ON-DEVICE AI</span>
+                <img src="/assets/panther-512.png" alt="" class="fv-mark" />
+              </div>
+              <div class="fv-center">SILERO <span>VAD</span><br />WHISPER <span>SYNC</span></div>
+              <div class="fv-pills">
+                <span class="fv-pill amber">100% Local</span>
+                <span class="fv-pill">Full ASS / libass</span>
+                <span class="fv-pill">Intro &amp; Credits Skip</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feature-row">
+            <div class="feature-copy">
+              <span class="wf-dash left"></span>
+              <h3>EVERY MEDIUM UNIFIED</h3>
+              <p>
+                Stop jumping between six different apps. Browse Movies &amp; Shows (TMDB), Anime (AniList), Live TV &amp; IPTV with ESPN match scoreboards, YouTube Music with synced lyrics, Manga, Novels &amp; local EPUBs, Audiobooks, and Internet Radio in one unified obsidian hub.
+              </p>
+              <a href="#downloads" class="pill-ghost">Download Now</a>
+            </div>
+            <div class="feature-visual fv-3">
+              <div class="fv-top">
+                <span class="fv-kicker">03 · ALL-IN-ONE HUB</span>
+                <img src="/assets/panther-512.png" alt="" class="fv-mark" />
+              </div>
+              <div class="fv-center">MOVIES · <span>ANIME</span><br />MUSIC · <span>LIVE TV</span></div>
+              <div class="fv-pills">
+                <span class="fv-pill amber">TMDB &amp; AniList</span>
+                <span class="fv-pill">Manga &amp; EPUB</span>
+                <span class="fv-pill">Audiobooks</span>
+                <span class="fv-pill">ESPN Guide</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feature-row">
+            <div class="feature-copy">
+              <span class="wf-dash left"></span>
+              <h3>ADDONS, DEBRID &amp; SERVERS</h3>
+              <p>
+                Play immediately from built-in sources, Stremio stream &amp; subtitle addons, sandboxed JS plugins, built-in TorrServer P2P streaming, Usenet, Real-Debrid / AllDebrid / TorBox, or connect your own Plex, Jellyfin, and Emby libraries side by side.
+              </p>
+              <a href="#downloads" class="pill-ghost">Download Now</a>
+            </div>
+            <div class="feature-visual fv-4">
+              <div class="fv-top">
+                <span class="fv-kicker">04 · FLEXIBLE SOURCES</span>
+                <img src="/assets/panther-512.png" alt="" class="fv-mark" />
+              </div>
+              <div class="fv-center">STREMIO · <span>DEBRID</span><br />PLEX · <span>JELLYFIN</span></div>
+              <div class="fv-pills">
+                <span class="fv-pill amber">TorrServer P2P</span>
+                <span class="fv-pill">Usenet Engine</span>
+                <span class="fv-pill">DNS-over-HTTPS</span>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="manifesto">
+          <p>Watch like true cinema.</p>
+          <p class="muted">zero stutter. real 4k hdr.</p>
+          <p class="muted">every platform. zero compromise.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- DOWNLOADS (Waveform 3x2 Past Work Grid) -->
+    <section id="downloads" class="wf-section">
+      <div class="container">
+        <div class="section-header">
+          <span class="wf-dash"></span>
+          <h2 class="wf-heading">DOWN<span class="dim">LOADS</span></h2>
+          <p>Native releases crafted for desktop, mobile, and living-room TVs. Choose your platform and architecture below.</p>
+        </div>
+
+        <div class="filter-bar" role="tablist" aria-label="Filter platforms">
+          <button class="filter-btn active" data-filter="all" type="button">All Platforms</button>
+          <button class="filter-btn" data-filter="desktop" type="button">Desktop</button>
+          <button class="filter-btn" data-filter="mobile" type="button">Mobile</button>
+          <button class="filter-btn" data-filter="tv" type="button">TV</button>
+        </div>
+
+        <div id="download-grid" class="download-grid"></div>
+
+        <div class="releases-bar">
+          <span>Every build, release note, and SHA-256 checksum is published openly on GitHub.</span>
+          <a id="all-releases-link" href="https://github.com/MeerTech0/OnyzTV/releases" target="_blank" rel="noopener">All Releases &amp; Source →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABOUT & FOUNDER (Waveform 3-Column Layout + Center Panther Portrait + Stats) -->
+    <section id="about" class="wf-section">
+      <div class="container">
+        <div class="section-header">
+          <span class="wf-dash"></span>
+          <h2 class="wf-heading">ONYZ <span class="dim">STUDIO</span></h2>
+        </div>
+
+        <div class="about-grid">
+          <div class="pillar-col">
+            <div class="pillar">
+              <div class="pillar-head">
+                <span class="pillar-title">FOUNDER</span>
+                <span class="pillar-num">1</span>
+              </div>
+              <p>
+                Founded by <strong>Sameer</strong>. OnyzTV began with a clear vision: build one uncompromising, fast, and private cinema app that works identically across desktop, phone, and TV.
+              </p>
+            </div>
+
+            <div class="pillar">
+              <div class="pillar-head">
+                <span class="pillar-title">PRIVACY</span>
+                <span class="pillar-num">3</span>
+              </div>
+              <p>
+                Debrid keys, tracker logins, and Plex/Jellyfin/Emby credentials stay inside your device's system keychain. Everything works offline with zero mandatory cloud account.
+              </p>
+            </div>
+          </div>
+
+          <div class="portrait-col">
+            <div class="panther-portrait">
+              <img src="/assets/panther-512.png" alt="OnyzTV Official Panther Emblem" />
+              <div class="portrait-label">Founder: Sameer</div>
+              <div class="portrait-name">ONYZ STUDIO</div>
+              <div class="portrait-sub">Created by Onyz Studio · v1.1.4</div>
+            </div>
+            <a href="#downloads" class="pill-white">Download OnyzTV</a>
+          </div>
+
+          <div class="pillar-col">
+            <div class="pillar">
+              <div class="pillar-head">
+                <span class="pillar-title">CRAFT</span>
+                <span class="pillar-num">2</span>
+              </div>
+              <p>
+                <strong>Created by Onyz Studio.</strong> Every detail — from native mpv HDR surfaces and GPU upscaling shaders to clean D-pad TV focus rings — is tuned with precision and zero bloat.
+              </p>
+            </div>
+
+            <div class="pillar">
+              <div class="pillar-head">
+                <span class="pillar-title">OPEN SOURCE</span>
+                <span class="pillar-num">4</span>
+              </div>
+              <p>
+                Free forever under the <strong>GPL-3.0</strong> licence. Transparent builds, signed update verification, and full community control across every platform.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Waveform 4-Stat Bar -->
+        <div class="stats-strip">
+          <div>
+            <div class="stat-val">6+</div>
+            <div class="stat-lbl">Platforms Supported</div>
+          </div>
+          <div>
+            <div class="stat-val">4K</div>
+            <div class="stat-lbl">Real HDR10 Playback</div>
+          </div>
+          <div>
+            <div class="stat-val">7.1</div>
+            <div class="stat-lbl">TrueHD &amp; Atmos Pass</div>
+          </div>
+          <div>
+            <div class="stat-val">100%</div>
+            <div class="stat-lbl">Free &amp; Open Source</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BUILT FOR EVERYONE (Waveform Iconic Staggered Arched Cards) -->
+    <section class="wf-section">
+      <div class="container">
+        <div class="section-header">
+          <span class="wf-dash"></span>
+          <h2 class="wf-heading">BUILT FOR <span class="dim">EVERYONE</span></h2>
+        </div>
+
+        <div class="arch-grid">
+          <article class="arch-card">
+            <div class="arch-dome d1">
+              <img src="/assets/panther-512.png" alt="OnyzTV Living Room" />
+              <span>LIVING ROOM</span>
+            </div>
+            <div class="arch-body">
+              <h3>REMOTE &amp; CONTROLLER FIRST</h3>
+              <p>
+                Navigate every screen, tab, seek bar, and subtitle menu using a TV remote, keyboard arrow keys, or Xbox/PlayStation controller with a crisp focus ring and automatic frame-rate matching.
+              </p>
+              <div class="arch-sig">— Android TV · Google TV · Desktop</div>
+            </div>
+          </article>
+
+          <article class="arch-card">
+            <div class="arch-dome d2">
+              <img src="/assets/panther-512.png" alt="OnyzTV Watch Party" />
+              <span>WATCH PARTY</span>
+            </div>
+            <div class="arch-body">
+              <h3>WATCH &amp; LISTEN TOGETHER</h3>
+              <p>
+                Open public or private rooms with invite codes, keep movies, music, and live TV perfectly synchronized for every guest, and talk in real time over low-latency LiveKit voice chat.
+              </p>
+              <div class="arch-sig">— Synced Playback + Voice</div>
+            </div>
+          </article>
+
+          <article class="arch-card">
+            <div class="arch-dome d3">
+              <img src="/assets/panther-512.png" alt="OnyzTV Offline Downloads" />
+              <span>ANYWHERE</span>
+            </div>
+            <div class="arch-body">
+              <h3>OFFLINE DOWNLOADS &amp; TRACKING</h3>
+              <p>
+                Save direct streams, multi-track HLS videos, or full torrents for offline flights and commutes, while automatically scrobbling your watch &amp; manga progress to AniList, Trakt, and Simkl.
+              </p>
+              <div class="arch-sig">— Offline Ready · Multi-Tracker</div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- GOT QUESTIONS? (Exact Waveform Accordion FAQ) -->
+    <section id="faq" class="wf-section">
+      <div class="container">
+        <div class="section-header">
+          <span class="wf-dash"></span>
+          <h2 class="wf-heading">GOT <span class="dim">QUESTIONS?</span></h2>
+        </div>
+
+        <div class="faq-list">
+          <div class="faq-item">
+            <button class="faq-q" type="button">
+              <span>WHO CREATED ONYZTV?</span>
+              <span class="faq-plus">+</span>
+            </button>
+            <div class="faq-a">
+              <div class="faq-a-inner">
+                OnyzTV is <strong>Created by Onyz Studio</strong> and founded by <strong>Sameer</strong>. It is free, open-source software released under the GPL-3.0 licence.
+              </div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" type="button">
+              <span>WHICH PLATFORMS ARE SUPPORTED?</span>
+              <span class="faq-plus">+</span>
+            </button>
+            <div class="faq-a">
+              <div class="faq-a-inner">
+                OnyzTV ships native builds for Windows 10/11 (x64 Installer &amp; Portable), Android phones &amp; tablets (arm64, armv7, x86-64), Android TV &amp; Google TV, macOS 14+ (Universal Apple Silicon &amp; Intel), Linux (x86-64 &amp; ARM64 AppImage), and iOS 15.5+ (Unsigned IPA for sideloading).
+              </div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" type="button">
+              <span>DO I NEED AN ACCOUNT TO USE ONYZTV?</span>
+              <span class="faq-plus">+</span>
+            </button>
+            <div class="faq-a">
+              <div class="faq-a-inner">
+                No. Browsing, 4K HDR streaming, Stremio addons, Debrid, Usenet, TorrServer P2P, Live TV, Music, Manga, Novels, Audiobooks, offline downloads, and Plex/Jellyfin/Emby all work immediately without an account.
+              </div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" type="button">
+              <span>WHY DOES WINDOWS OR MACOS SHOW A FIRST-LAUNCH WARNING?</span>
+              <span class="faq-plus">+</span>
+            </button>
+            <div class="faq-a">
+              <div class="faq-a-inner">
+                Because OnyzTV is free open-source software and isn't signed with a paid enterprise certificate. On Windows, click <strong>More info → Run anyway</strong>. On macOS, right-click OnyzTV in Applications → click <strong>Open → Open</strong>.
+              </div>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-q" type="button">
+              <span>DOES ONYZTV HOST ANY VIDEOS OR STREAMS?</span>
+              <span class="faq-plus">+</span>
+            </button>
+            <div class="faq-a">
+              <div class="faq-a-inner">
+                No. OnyzTV is strictly a media player and browser. It never hosts, stores, or distributes content — everything plays from third-party addons, debrid services, IPTV playlists, or your own Plex, Jellyfin, and Emby servers.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Waveform Spotlight Finale CTA -->
+    <section class="finale">
+      <div class="finale-beam" aria-hidden="true"></div>
+      <div class="container">
+        <span class="wf-dash"></span>
+        <h2 class="wf-heading">READY TO<br /><span class="dim">WATCH?</span></h2>
+        <a id="finale-download-btn" href="#downloads" class="pill-white">Download OnyzTV</a>
+      </div>
+    </section>
+  </main>
+
+  <!-- Waveform Minimalist Footer -->
+  <footer>
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a href="#" class="brand">
+            <img src="/assets/panther-512.png" alt="OnyzTV" />
+            <span>ONYZ<span class="dim">TV</span></span>
+          </a>
+          <p class="footer-brand-desc">
+            Every screen, one cinema. Native 4K HDR playback for movies, shows, anime, live TV, music, manga, novels &amp; audiobooks.
+          </p>
+          <p class="footer-credit">Created by <strong>Onyz Studio</strong> · Founder: <strong>Sameer</strong></p>
+        </div>
+
+        <div class="footer-col">
+          <h4>Navigation</h4>
+          <ul>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#downloads">Downloads</a></li>
+            <li><a href="#about">Onyz Studio</a></li>
+            <li><a href="#faq">FAQ</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Platforms</h4>
+          <ul>
+            <li><a href="#downloads">Windows (x64)</a></li>
+            <li><a href="#downloads">Android &amp; Android TV</a></li>
+            <li><a href="#downloads">macOS Universal</a></li>
+            <li><a href="#downloads">Linux AppImage</a></li>
+            <li><a href="#downloads">iOS Sideload IPA</a></li>
+            <li><a id="footer-github" href="https://github.com/MeerTech0/OnyzTV" target="_blank" rel="noopener">GitHub Source</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-legal">
+        <span>© 2026 Onyz Studio · Founder: Sameer · GPL-3.0 Licence</span>
+        <span>Uses the TMDB API but is not endorsed or certified by TMDB.</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Install Guide Modal -->
+  <div id="guide-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modal-title">Install OnyzTV</h3>
+        <button id="modal-close" class="modal-close" type="button" aria-label="Close">×</button>
+      </div>
+      <ol id="modal-steps" class="modal-steps"></ol>
+      <div id="modal-cmd-wrap" class="code-box" style="display: none;">
+        <code id="modal-cmd"></code>
+        <button id="modal-copy" class="copy-btn" type="button">Copy</button>
+      </div>
+      <a id="modal-dl" href="#" class="pill-white" style="width: 100%;">Download</a>
+    </div>
+  </div>
+
+  <script src="/config.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
