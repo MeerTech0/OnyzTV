@@ -10,29 +10,19 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Inspect internals
+      - name: Probe internals 3
         run: |
           BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
           mkdir -p /tmp/b && cd /tmp/b
           {
-            for f in VyseTV-Android-arm64.apk VyseTV-unsigned.ipa VyseTV-LG-webOS26.ipk VyseTV-Samsung-Tizen6.5.tpk VyseTV-Setup.exe; do
-              curl -sSL -m 240 -A "Mozilla/5.0" -o "$f" "$BASE/$f" -w "$f http=%{http_code} size=%{size_download}\n" || true
-            done
-            echo "=== APK icon/res entries"
-            unzip -l VyseTV-Android-arm64.apk | grep -iE 'icon|banner|mipmap|launch' | head -30
-            echo "=== APK flutter_assets top-level"
-            unzip -l VyseTV-Android-arm64.apk | grep 'flutter_assets/' | grep -vE 'fonts|shaders|models|avatars|logos|sounds|plugins' | head -40
-            echo "=== IPK/IPA probe"
+            curl -sSL -m 240 -A "Mozilla/5.0" -o VyseTV-Android-arm64.apk "$BASE/VyseTV-Android-arm64.apk" || true
+            curl -sSL -m 240 -A "Mozilla/5.0" -o VyseTV-unsigned.ipa "$BASE/VyseTV-unsigned.ipa" || true
             python3 "$GITHUB_WORKSPACE/scripts/_probe.py" 2>&1 || true
-            echo "=== TPK icons"
-            unzip -l VyseTV-Samsung-Tizen6.5.tpk | grep -iE 'icon|png|res/' | head -30
-            echo "=== Setup.exe 7z list"
-            7z l VyseTV-Setup.exe 2>&1 | tail -30 || true
           } > /tmp/probe.txt 2>&1
       - name: Report
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-inspect2
+          git checkout -b relay-inspect3
           cp /tmp/probe.txt probe.txt
           git add -f probe.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-inspect2
+          git push -f origin HEAD:refs/heads/relay-inspect3
