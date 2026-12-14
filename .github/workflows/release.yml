@@ -8,6 +8,7 @@ on:
         required: true
         default: '1.1.4'
   push:
+    branches: [arena/9b6fc3d9-onyztv]
     tags:
       - 'onyztv-v*'
 
@@ -16,6 +17,7 @@ permissions:
 
 jobs:
   android:
+    if: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-test]') }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -67,6 +69,7 @@ jobs:
           if-no-files-found: error
 
   linux:
+    if: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-test]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -93,6 +96,7 @@ jobs:
           if-no-files-found: error
 
   webos:
+    if: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-test]') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -111,6 +115,7 @@ jobs:
           if-no-files-found: error
 
   windows:
+    if: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-test]') }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
