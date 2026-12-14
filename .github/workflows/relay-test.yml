@@ -1,0 +1,31 @@
+name: relay-test
+on:
+  push:
+    branches: [arena/9b6fc3d9-onyztv]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download OnyzTV zip from Drive
+        run: |
+          set -x
+          FILEID=12L51ZdSSsjdWE_gnEcqbtZZvdEfOpfpV
+          curl -sSL -o /tmp/onyztv.zip "https://drive.usercontent.google.com/download?id=$FILEID&export=download&confirm=t" -w "http=%{http_code} size=%{size_download}\n"
+          ls -la /tmp/onyztv.zip
+          file /tmp/onyztv.zip
+          sha256sum /tmp/onyztv.zip || true
+          unzip -l /tmp/onyztv.zip > listing.txt 2>&1 || true
+          head -c 400000 listing.txt > listing_head.txt
+          du -sh /tmp/onyztv.zip
+      - name: Push listing
+        run: |
+          git config user.email "relay@example.com"
+          git config user.name "relay"
+          git checkout -b relay-out2
+          git add -f listing.txt
+          git commit -m "drive zip listing" || true
+          git push -f origin HEAD:refs/heads/relay-out2
