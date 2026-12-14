@@ -165,7 +165,9 @@ jobs:
 
   publish:
     if: github.ref_type == 'tag'
-    needs: [android, linux, webos, windows]
+    # Windows/Linux/webOS releases remain publishable without Android signing
+    # secrets; Android is an independent job and its APKs join when configured.
+    needs: [linux, webos, windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
