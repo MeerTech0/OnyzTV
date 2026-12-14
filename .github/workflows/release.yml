@@ -1,5 +1,4 @@
 name: Release OnyzTV
-# Branch pushes only execute packaging when the commit message contains [release-test].
 
 on:
   workflow_dispatch:
@@ -9,7 +8,6 @@ on:
         required: true
         default: '1.1.4'
   push:
-    branches: [arena/9b6fc3d9-onyztv]
     tags:
       - 'onyztv-v*'
 
@@ -18,7 +16,6 @@ permissions:
 
 jobs:
   android:
-    if: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-test]') }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -61,32 +58,16 @@ jobs:
           "$BT/aapt" dump badging work/identified.apk | head -3
       - name: Rebrand, align and sign APK
         run: |
-          set -o pipefail
-          {
-            BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-            bash scripts/rebrand_apk_res.sh work/vector android/app/src/main/res/drawable/ic_notification.xml work/notif
-            python scripts/release_android.py \
-              --in work/identified.apk --out "dist/OnyzTV-Android-${{ matrix.abi }}.apk" \
-              --brand rebrand --notif work/notif/ic_notification.bin.xml \
-              --aapt2 "$BT/aapt2" --zipalign "$BT/zipalign" --apksigner "$BT/apksigner" \
-              --keystore release/onyztv-release.jks --ks-pass onyztv2026 --ks-alias onyztv \
-              --banner android/app/src/main/res/drawable-xhdpi/tv_banner.png \
-              --icon rebrand/onyztv_icon.png --align-out work/aligned.apk
-            "$BT/aapt" dump badging "dist/OnyzTV-Android-${{ matrix.abi }}.apk" | grep -F "package: name='com.onyzstudio.onyztv'"
-          } 2>&1 | tee "dist/android-build.log"
-      - name: Preserve Android diagnostics
-        if: always()
-        env:
-          ABI: ${{ matrix.abi }}
-        run: |
-          mkdir -p ci-report
-          cp "dist/android-build.log" "ci-report/android-${ABI}.log" 2>/dev/null || echo 'build log not created' > "ci-report/android-${ABI}.log"
-          git config user.name relay
-          git config user.email relay@example.com
-          git checkout --orphan "relay-android-${ABI}"
-          git add -f "ci-report/android-${ABI}.log"
-          git commit -m "Android ${ABI} diagnostic"
-          git push -f origin "HEAD:refs/heads/relay-android-${ABI}"
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          bash scripts/rebrand_apk_res.sh work/vector android/app/src/main/res/drawable/ic_notification.xml work/notif
+          python scripts/release_android.py \
+            --in work/identified.apk --out "dist/OnyzTV-Android-${{ matrix.abi }}.apk" \
+            --brand rebrand --notif work/notif/ic_notification.bin.xml \
+            --aapt2 "$BT/aapt2" --zipalign "$BT/zipalign" --apksigner "$BT/apksigner" \
+            --keystore release/onyztv-release.jks --ks-pass onyztv2026 --ks-alias onyztv \
+            --banner android/app/src/main/res/drawable-xhdpi/tv_banner.png \
+            --icon rebrand/onyztv_icon.png --align-out work/aligned.apk
+          "$BT/aapt" dump badging "dist/OnyzTV-Android-${{ matrix.abi }}.apk" | grep -F "package: name='com.onyzstudio.onyztv'"
       - uses: actions/upload-artifact@v4
         with:
           name: android-${{ matrix.abi }}
@@ -94,7 +75,6 @@ jobs:
           if-no-files-found: error
 
   linux:
-    if: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-test]') }}
     strategy:
       fail-fast: false
       matrix:
@@ -121,8 +101,14 @@ jobs:
           if-no-files-found: error
 
   webos:
-    if: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-test]') }}
     runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include:
+          - variant: webOS26
+            input: VyseTV-LG-webOS26.ipk
+          - variant: webOS4-to-25
+            input: VyseTV-LG-webOS4-to-25.ipk
     steps:
       - uses: actions/checkout@v4
       - name: Rebrand webOS package
@@ -131,16 +117,15 @@ jobs:
         run: |
           VERSION="${VERSION#onyztv-v}"
           mkdir -p dist
-          curl -fL --retry 3 "https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v${VERSION}/downloads/VyseTV-LG-webOS26.ipk" -o /tmp/upstream.ipk
-          python scripts/rebrand.py ipk --in /tmp/upstream.ipk --out dist/OnyzTV-LG-webOS26.ipk --brand rebrand --webos-dir webos/meta --version "$VERSION"
+          curl -fL --retry 3 "https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v${VERSION}/downloads/${{ matrix.input }}" -o /tmp/upstream.ipk
+          python scripts/rebrand.py ipk --in /tmp/upstream.ipk --out "dist/OnyzTV-LG-${{ matrix.variant }}.ipk" --brand rebrand --webos-dir webos/meta --version "$VERSION"
       - uses: actions/upload-artifact@v4
         with:
-          name: webos
+          name: webos-${{ matrix.variant }}
           path: dist/*.ipk
           if-no-files-found: error
 
   windows:
-    if: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release-test]') }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
