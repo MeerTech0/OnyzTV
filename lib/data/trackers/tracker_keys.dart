@@ -30,5 +30,5 @@ class TrackerKeys {
 
   /// Sent with every Simkl request (Simkl requires the app's name and version).
   static const appName = 'onyztv';
-  static const appVersion = '1.0.0'; // keep in step with pubspec.yaml
+  static const appVersion = '1.1.4'; // keep in step with pubspec.yaml
 }
