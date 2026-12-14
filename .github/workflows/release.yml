@@ -65,12 +65,12 @@ jobs:
           {
             BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
             bash scripts/rebrand_apk_res.sh work/vector android/app/src/main/res/drawable/ic_notification.xml work/notif
-            python scripts/release_android.py \\
-              --in work/identified.apk --out "dist/OnyzTV-Android-${{ matrix.abi }}.apk" \\
-              --brand rebrand --notif work/notif/ic_notification.bin.xml \\
-              --aapt2 "$BT/aapt2" --zipalign "$BT/zipalign" --apksigner "$BT/apksigner" \\
-              --keystore release/onyztv-release.jks --ks-pass onyztv2026 --ks-alias onyztv \\
-              --banner android/app/src/main/res/drawable-xhdpi/tv_banner.png \\
+            python scripts/release_android.py \
+              --in work/identified.apk --out "dist/OnyzTV-Android-${{ matrix.abi }}.apk" \
+              --brand rebrand --notif work/notif/ic_notification.bin.xml \
+              --aapt2 "$BT/aapt2" --zipalign "$BT/zipalign" --apksigner "$BT/apksigner" \
+              --keystore release/onyztv-release.jks --ks-pass onyztv2026 --ks-alias onyztv \
+              --banner android/app/src/main/res/drawable-xhdpi/tv_banner.png \
               --icon rebrand/onyztv_icon.png --align-out work/aligned.apk
             "$BT/aapt" dump badging "dist/OnyzTV-Android-${{ matrix.abi }}.apk" | grep -F "package: name='com.onyzstudio.onyztv'"
           } 2>&1 | tee "dist/android-build.log"
