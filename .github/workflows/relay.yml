@@ -5,27 +5,25 @@ on:
 permissions:
   contents: write
 jobs:
-  relay:
+  ubu:
     if: ${{ contains(github.event.head_commit.message, '[relay]') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Probe deep2
+      - name: Probe ubuntu
         run: |
           BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
           mkdir -p /tmp/b && cd /tmp/b
           {
-            for f in VyseTV-Windows.zip VyseTV-LG-webOS26.ipk VyseTV-Samsung-Tizen6.5.tpk VyseTV-unsigned.ipa VyseTV-Android-arm64.apk VyseTV-x86_64.AppImage; do
+            for f in VyseTV-Android-arm64.apk VyseTV-Windows.zip VyseTV-x86_64.AppImage VyseTV-aarch64.AppImage VyseTV-unsigned.ipa; do
               [ -f "$f" ] || curl -sSL -m 300 -A "Mozilla/5.0" -o "$f" "$BASE/$f" || true
             done
-            ln -sf VyseTV-x86_64.AppImage app.AppImage
-            rm -rf squashfs-root && chmod +x app.AppImage && ./app.AppImage --appimage-extract >/dev/null 2>&1 || true
             python3 "$GITHUB_WORKSPACE/scripts/_probe.py" 2>&1 || true
           } > /tmp/probe.txt 2>&1
       - name: Report
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-deep2
+          git checkout -b relay-p-ubu
           cp /tmp/probe.txt probe.txt
           git add -f probe.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-deep2
+          git push -f origin HEAD:refs/heads/relay-p-ubu
