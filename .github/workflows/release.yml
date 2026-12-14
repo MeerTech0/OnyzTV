@@ -37,7 +37,7 @@ jobs:
         id: version
         shell: bash
         run: |
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then v="${GITHUB_REF_NAME#onyztv-v}"; else v="${{ inputs.upstream_version }}"; fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then v="${GITHUB_REF_NAME#onyztv-v}"; else v="${{ inputs.upstream_version || '1.1.4' }}"; fi
           echo "value=$v" >> "$GITHUB_OUTPUT"
       - name: Download and change Android application identity
         env:
@@ -83,7 +83,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download and rebrand AppImage
         env:
-          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.upstream_version }}
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.upstream_version || '1.1.4' }}
         run: |
           VERSION="${VERSION#onyztv-v}"
           mkdir -p dist
@@ -102,7 +102,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Rebrand webOS package
         env:
-          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.upstream_version }}
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.upstream_version || '1.1.4' }}
         run: |
           VERSION="${VERSION#onyztv-v}"
           mkdir -p dist
@@ -125,7 +125,7 @@ jobs:
       - name: Download and rebrand Windows package
         shell: pwsh
         env:
-          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.upstream_version }}
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.upstream_version || '1.1.4' }}
         run: |
           $v = $env:VERSION -replace '^onyztv-v',''
           New-Item -ItemType Directory -Force dist | Out-Null
