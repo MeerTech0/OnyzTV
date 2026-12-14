@@ -10,21 +10,20 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Survey strings
+      - name: Probe final
         run: |
           BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
           mkdir -p /tmp/b && cd /tmp/b
           {
-            for f in VyseTV-Android-arm64.apk VyseTV-unsigned.ipa VyseTV-LG-webOS26.ipk VyseTV-Samsung-Tizen6.5.tpk VyseTV-x86_64.AppImage; do
-              [ -f "$f" ] || curl -sSL -m 300 -A "Mozilla/5.0" -o "$f" "$BASE/$f" || true
+            for f in VyseTV-Android-arm64.apk VyseTV-Windows.zip VyseTV-LG-webOS26.ipk VyseTV-Samsung-Tizen6.5.tpk VyseTV-AppleTV-unsigned.ipa; do
+              curl -sSL -m 300 -A "Mozilla/5.0" -o "$f" "$BASE/$f" || true
             done
-            ln -sf VyseTV-x86_64.AppImage app.AppImage
             python3 "$GITHUB_WORKSPACE/scripts/_probe.py" 2>&1 || true
           } > /tmp/probe.txt 2>&1
       - name: Report
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-survey
+          git checkout -b relay-final
           cp /tmp/probe.txt probe.txt
           git add -f probe.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-survey
+          git push -f origin HEAD:refs/heads/relay-final
