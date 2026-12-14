@@ -1,4 +1,5 @@
 name: Release OnyzTV
+# Branch pushes only execute packaging when the commit message contains [release-test].
 
 on:
   workflow_dispatch:
