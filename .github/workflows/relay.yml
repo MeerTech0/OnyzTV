@@ -6,24 +6,116 @@ permissions:
   contents: write
 jobs:
   ubu:
-    if: ${{ contains(github.event.head_commit.message, '[relay-ctx]') }}
+    if: ${{ contains(github.event.head_commit.message, '[relay-p8]') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Context probe
+      - name: Probe 8
         run: |
           BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
           mkdir -p /tmp/b && cd /tmp/b
           {
-            curl -sSL -m 300 -A "Mozilla/5.0" -o VyseTV-x86_64.AppImage "$BASE/VyseTV-x86_64.AppImage" || true
-            chmod +x VyseTV-x86_64.AppImage && ./VyseTV-x86_64.AppImage --appimage-extract >/dev/null 2>&1 || true
-            cp squashfs-root/lib/libapp.so /tmp/b/lin_so 2>/dev/null || true
-            python3 "$GITHUB_WORKSPACE/scripts/_probe.py" 2>&1 || true
-          } > /tmp/probe.txt 2>&1
+            echo "=== tools"
+            which convert java keytool unzip zip ar tar 2>&1; convert -version | head -1
+            echo "=== aapt2 link trick"
+            BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); echo "BT=$BT"
+            mkdir -p /tmp/vec/res/drawable && cp "$GITHUB_WORKSPACE/branding/ic_notification.xml" /tmp/vec/res/drawable/ic_notification.xml
+            printf '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.onyz.test"><application android:label="T"/></manifest>' > /tmp/vec/AndroidManifest.xml
+            $BT/aapt2 compile --dir /tmp/vec/res -o /tmp/vec/compiled.zip 2>&1
+            $BT/aapt2 link -o /tmp/vec/dummy.apk -I $ANDROID_HOME/platforms/android-37.2/android.jar --manifest /tmp/vec/AndroidManifest.xml /tmp/vec/compiled.zip 2>&1 | head -5
+            ls -la /tmp/vec/dummy.apk && unzip -l /tmp/vec/dummy.apk | head -15
+            mkdir -p /tmp/vec/out && cd /tmp/vec/out && unzip -o -q ../dummy.apk 'res/*' && ls -la res/ && file res/* 2>/dev/null | head -3; ls -la res/drawable* 2>/dev/null
+            echo "=== exact string counts in apk libapp.so"
+            curl -sSL -m 300 -A "Mozilla/5.0" -o VyseTV-Android-arm64.apk "$BASE/VyseTV-Android-arm64.apk"
+            unzip -q -o VyseTV-Android-arm64.apk 'lib/arm64-v8a/libapp.so' 'assets/flutter_assets/AssetManifest.bin' 'AndroidManifest.xml' -d apk
+            python3 - <<'PY'
+import re
+so=open('/tmp/b/apk/lib/arm64-v8a/libapp.so','rb').read()
+checks = {
+ b'VyseTV': b'OnyzTV', b'vyse_tv': b'onyz_tv', b'vysetv://': b'onyztv://', b'vyse-book://': b'onyz-book://',
+ b'https://updates.vysetv.cc/latest.json': b'https://updates.onyztv.tv/latest.json',
+ b'https://62-83-94-66.sslip.io/updates/latest.json': b'https://62-83-94-66.sslip.io/updatx/latest.json',
+ b'https://vysetv.cc/assets/icon-512.png': b'https://onyztv.tv/assets/icon-512.png',
+ b'https://vysetv.cc': b'https://onyztv.tv',
+ b'libvyse_usenet.so': b'libonyz_usenet.so',
+ b'vysetv_llama': b'XX', b'libvysetv_llama': b'XX',
+}
+for a,b in checks.items():
+    print(f"  {a[:48]!r}: {so.count(a)}  (len {len(a)} -> {len(b)})")
+# check separate token 'vysetv' contexts count
+print("  raw 'vysetv' total:", so.count(b'vysetv'), "with _llama/_whisper/_vad:", len(re.findall(rb'vysetv_(?:llama|whisper|vad)', so)))
+print("  'updatePublicKey'-like 130hex present:", so.count(b'040e137dd4731029da56b8963caab9dcf29ff2f40b4a96702f20c1c8fa4656515359f133bca28dcc3887df9f8258240857dd543499f999c5548ad4653bd12cfd88'))
+am=open('/tmp/b/apk/assets/flutter_assets/AssetManifest.bin','rb').read()
+for a,b in [(b'assets/brand/vyse_helm.svg', b'assets/brand/onyz_helm.svg'), (b'assets/brand/vyse_mark.svg', b'assets/brand/onyz_mark.svg'), (b'assets/brand/vysetv_mark.png', b'assets/brand/onyztv_mark.png')]:
+    print(f"  AssetManifest {a!r}: {am.count(a)}")
+man=open('/tmp/b/apk/AndroidManifest.xml','rb').read()
+for a in [b'VyseTV', 'VyseTV'.encode('utf-16le'), b'vysetv', 'vysetv'.encode('utf-16le'), b'com.vyse.vyse_tv', 'com.vyse.vyse_tv'.encode('utf-16le')]:
+    print("  manifest", a[:24], man.count(a))
+PY
+            echo "=== install ubu tools"
+            sudo apt-get update -qq >/dev/null 2>&1; sudo apt-get install -y -qq squashfs-tools >/dev/null 2>&1; which unsquashfs mksquashfs
+            echo "=== appimage runtime offsets & extraction w/o fuse"
+            for f in VyseTV-x86_64.AppImage VyseTV-aarch64.AppImage; do
+              curl -sSL -m 300 -A "Mozilla/5.0" -o $f "$BASE/$f"
+              echo "$f: $(stat -c%s $f)"
+              python3 -c "
+import sys
+d=open('$f','rb').read(200000)
+print('  hsqs@', d.find(b'hsqs'))"
+            done
+            echo "=== Inno/7z etc not here; done"
+          } > /tmp/probe8.txt 2>&1
       - name: Report
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-ctx
-          cp /tmp/probe.txt probe.txt
-          git add -f probe.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-ctx
+          git checkout -b relay-p8
+          cp /tmp/probe8.txt probe8.txt
+          git add -f probe8.txt && git commit -m probe || true
+          git push -f origin HEAD:refs/heads/relay-p8
+  mac:
+    if: ${{ contains(github.event.head_commit.message, '[relay-p8]') }}
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe mac dmg
+        run: |
+          BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
+          mkdir -p /tmp/b && cd /tmp/b
+          {
+            echo "macos: $(sw_vers -productVersion) arch $(uname -m)"
+            which hdiutil iconutil sips codesign plutil assetutil
+            xcrun --find actool
+            curl -sSL -m 400 -A "Mozilla/5.0" -o VyseTV-macos.dmg "$BASE/VyseTV-macos.dmg"
+            ls -la VyseTV-macos.dmg
+            mkdir -p /tmp/mnt && hdiutil attach -nobrowse -readonly -mountpoint /tmp/mnt VyseTV-macos.dmg
+            echo "--- dmg contents:"; ls -la /tmp/mnt
+            APP=$(ls -d /tmp/mnt/*.app | head -1); echo "app=$APP"
+            cp -R "$APP" /tmp/AppCopy.app
+            echo "--- tree depth 2:"; find /tmp/AppCopy.app -maxdepth 2 | head -40
+            echo "--- Info.plist:"; plutil -p /tmp/AppCopy.app/Contents/Info.plist | head -70
+            echo "--- MacOS:"; ls -la /tmp/AppCopy.app/Contents/MacOS
+            echo "--- Resources:"; ls -la /tmp/AppCopy.app/Contents/Resources | head -30
+            echo "--- Frameworks:"; ls /tmp/AppCopy.app/Contents/Frameworks | head -40
+            echo "--- binary strings:"
+            for f in /tmp/AppCopy.app/Contents/MacOS/*; do echo "$f: VyseTV=$(strings -a "$f" | grep -c VyseTV) vyse_tv=$(strings -a "$f" | grep -c vyse_tv) com.vyse=$(strings -a "$f" | grep -c 'com\.vyse')"; done
+            F=$(find /tmp/AppCopy.app -path '*App.framework/Versions/A/App' -o -path '*App.framework/App' | head -1); echo "App blob: $F"
+            if [ -n "$F" ]; then echo "App strings: VyseTV=$(strings -a "$F" | grep -c VyseTV) vyse_tv=$(strings -a "$F" | grep -c vyse_tv) vysetv=$(strings -a "$F" | grep -c vysetv)"; fi
+            find /tmp/AppCopy.app -path '*flutter_assets/assets/brand*' -type f
+            echo "--- Assets.car:"; find /tmp/AppCopy.app -name 'Assets.car' -exec ls -la {} \;
+            echo "--- icns:"; ls -la /tmp/AppCopy.app/Contents/Resources/*.icns 2>/dev/null
+            echo "--- codesign:"; codesign -dv /tmp/AppCopy.app 2>&1 | head -6; codesign -dv --verbose=2 /tmp/AppCopy.app 2>&1 | grep -E 'Identifier|TeamIdentifier|Signature|Authority' | head
+            hdiutil detach /tmp/mnt
+            echo "--- actool ios:"
+            mkdir -p /tmp/act/ios && xcrun actool --compile /tmp/act/ios --platform iphoneos --minimum-deployment-target 15.5 --app-icon AppIcon --output-partial-info-plist /tmp/act/ios/partial.plist --output-format human-readable-text "$GITHUB_WORKSPACE/ios/Runner/Assets.xcassets" 2>&1 | tail -8
+            ls -la /tmp/act/ios | head -30; cat /tmp/act/ios/partial.plist 2>/dev/null | head -40
+            echo "--- actool tvos:"
+            mkdir -p /tmp/act/tvos && xcrun actool --compile /tmp/act/tvos --platform appletvos --minimum-deployment-target 17.0 --app-icon AppIcon --output-partial-info-plist /tmp/act/tvos/partial.plist --output-format human-readable-text "$GITHUB_WORKSPACE/tvos/Runner/Assets.xcassets" 2>&1 | tail -8
+            ls -la /tmp/act/tvos | head -30; cat /tmp/act/tvos/partial.plist 2>/dev/null | head -40
+          } > /tmp/probe_mac8.txt 2>&1
+      - name: Report mac
+        run: |
+          git config user.email "relay@example.com"; git config user.name "relay"
+          git checkout -b relay-p8-mac
+          cp /tmp/probe_mac8.txt probe_mac8.txt
+          git add -f probe_mac8.txt && git commit -m probe || true
+          git push -f origin HEAD:refs/heads/relay-p8-mac
