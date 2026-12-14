@@ -10,49 +10,29 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Inspect builds and tools
+      - name: Inspect internals
         run: |
           BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
           mkdir -p /tmp/b && cd /tmp/b
           {
-            echo "=== tools"
-            echo "ANDROID_HOME=$ANDROID_HOME"
-            ls $ANDROID_HOME/build-tools 2>/dev/null || true
-            for t in apksigner zipalign aapt2 apktool rcedit wrestool icotool png2icns zip unzip; do printf "%-10s %s\n" "$t" "$(command -v $t || echo MISSING)"; done
-            echo "--- apt apktool:"; apt-cache policy apktool 2>/dev/null | head -3 || true
-            echo "--- apt icnsutils:"; apt-cache policy icnsutils 2>/dev/null | head -3 || true
-            echo "=== download apk/ipa/ipk/tpk"
-            for f in VyseTV-Android-arm64.apk VyseTV-unsigned.ipa VyseTV-LG-webOS26.ipk VyseTV-Samsung-Tizen6.5.tpk; do
+            for f in VyseTV-Android-arm64.apk VyseTV-unsigned.ipa VyseTV-LG-webOS26.ipk VyseTV-Samsung-Tizen6.5.tpk VyseTV-Setup.exe; do
               curl -sSL -m 240 -A "Mozilla/5.0" -o "$f" "$BASE/$f" -w "$f http=%{http_code} size=%{size_download}\n" || true
             done
-            ls -la
-            echo "=== APK badging"
-            BT=$(ls -d $ANDROID_HOME/build-tools/* 2>/dev/null | tail -1)
-            echo "BT=$BT"
-            $BT/aapt2 dump badging VyseTV-Android-arm64.apk 2>&1 | head -25 || true
-            echo "=== APK manifest"
-            $BT/aapt2 dump xmltree VyseTV-Android-arm64.apk --file AndroidManifest.xml 2>&1 | head -40 || true
-            echo "=== APK signature"
-            $BT/apksigner verify --print-certs -v VyseTV-Android-arm64.apk 2>&1 | head -20 || true
-            echo "=== APK res icons"
-            unzip -l VyseTV-Android-arm64.apk | grep -E 'res/.*(ic_launcher|mipmap|drawable|launch|splash|tv_banner)|flutter_assets/assets/brand' | head -60
-            echo "=== IPA list"
-            unzip -l VyseTV-unsigned.ipa | grep -E 'Payload/[^/]+/[^/]+$' | head -30
-            echo "=== IPA plist"
-            unzip -p VyseTV-unsigned.ipa 'Payload/*.app/Info.plist' > /tmp/b/ipa_info.plist
+            echo "=== APK icon/res entries"
+            unzip -l VyseTV-Android-arm64.apk | grep -iE 'icon|banner|mipmap|launch' | head -30
+            echo "=== APK flutter_assets top-level"
+            unzip -l VyseTV-Android-arm64.apk | grep 'flutter_assets/' | grep -vE 'fonts|shaders|models|avatars|logos|sounds|plugins' | head -40
+            echo "=== IPK/IPA probe"
             python3 "$GITHUB_WORKSPACE/scripts/_probe.py" 2>&1 || true
-            echo "=== IPK head"
-            head -c 16 VyseTV-LG-webOS26.ipk | od -c | head -2
-            ar t VyseTV-LG-webOS26.ipk 2>&1 | head -10 || tar tzf VyseTV-LG-webOS26.ipk 2>&1 | head -20
-            echo "=== TPK list"
-            unzip -l VyseTV-Samsung-Tizen6.5.tpk 2>&1 | head -40
-            echo "=== TPK manifest"
-            unzip -p VyseTV-Samsung-Tizen6.5.tpk tizen-manifest.xml 2>/dev/null | head -30 || true
+            echo "=== TPK icons"
+            unzip -l VyseTV-Samsung-Tizen6.5.tpk | grep -iE 'icon|png|res/' | head -30
+            echo "=== Setup.exe 7z list"
+            7z l VyseTV-Setup.exe 2>&1 | tail -30 || true
           } > /tmp/probe.txt 2>&1
       - name: Report
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-inspect
+          git checkout -b relay-inspect2
           cp /tmp/probe.txt probe.txt
           git add -f probe.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-inspect
+          git push -f origin HEAD:refs/heads/relay-inspect2
