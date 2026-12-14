@@ -11,32 +11,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Probe 14
-        run: |
-          set +e
-          BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
-          mkdir -p /tmp/b && cd /tmp/b
-          {
-            curl -sSL -m 400 -A "Mozilla/5.0" -o VyseTV-Android-arm64.apk "$BASE/VyseTV-Android-arm64.apk"
-            python3 "$GITHUB_WORKSPACE/scripts/_probe.py" 2>&1
-            BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1)
-            echo "== dexdump patched:"
-            $BT/dexdump -f classes.dex.patched 2>&1 | head -8
-            $BT/dexdump -f classes2.dex.patched 2>&1 | head -8
-            $BT/dexdump classes.dex.patched 2>&1 | grep -c "Class descriptor" 
-            echo "== patched manifest count check:"
-            echo "== also check settings: dex has 'vyse' other occurrences:"
-            python3 -c "
-d=open('/tmp/b/classes.dex.patched','rb').read()
-import re
-print('leftover com/vyse:', d.count(b'com/vyse'), 'com.vyse:', d.count(b'com.vyse'), 'lower vyse count:', d.count(b'vyse'))
-for m in list(re.finditer(rb'vyse', d))[:5]:
-    i=m.start(); print('  ctx:', d[max(0,i-24):i+24])
-"
-          } > /tmp/probe14.txt 2>&1
+        run: bash "$GITHUB_WORKSPACE/scripts/_probe_p14.sh" > /tmp/probe14.txt 2>&1
       - name: Report
+        if: always()
         run: |
-          git config user.email "relay@example.com"; git config user.name "relay"
+          git config user.email "relay@example.com"
+          git config user.name "relay"
           git checkout -b relay-p14
-          cp /tmp/probe14.txt probe14.txt
-          git add -f probe14.txt && git commit -m probe || true
+          cp /tmp/probe14.txt probe14.txt || true
+          git add -f probe14.txt
+          git commit -m probe || true
           git push -f origin HEAD:refs/heads/relay-p14
