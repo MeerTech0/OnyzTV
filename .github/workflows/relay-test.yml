@@ -1,43 +1,46 @@
-name: relay-test
+name: import
 on:
   push:
     branches: [arena/9b6fc3d9-onyztv]
-  workflow_dispatch:
 permissions:
   contents: write
 jobs:
-  test:
+  import:
+    if: ${{ !contains(github.event.head_commit.message, '[import-done]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download & inspect
+        with:
+          ref: arena/9b6fc3d9-onyztv
+          fetch-depth: 0
+      - name: Download and import OnyzTV
         run: |
+          set -euo pipefail
           FILEID=12L51ZdSSsjdWE_gnEcqbtZZvdEfOpfpV
           curl -sSL -o /tmp/onyztv.zip "https://drive.usercontent.google.com/download?id=$FILEID&export=download&confirm=t"
-          rm -rf /tmp/src && mkdir -p /tmp/src && unzip -q /tmp/onyztv.zip -d /tmp/src
-          {
-            echo '=== .gitignore'; cat /tmp/src/onyztv/.gitignore
-            echo '=== make_release.py'; cat /tmp/src/onyztv/scripts/make_release.py
-            echo '=== workflow-like files'; find /tmp/src -path '*/.github/*' -o -name '*.yml' -o -name '*.yaml' | grep -v pubspec | head -60
-            echo '=== secret scan'; grep -rIlE 'BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|xox[baprs]-' /tmp/src/onyztv /tmp/src/onyztv-web 2>/dev/null | head -30 || true
-            echo '=== suspicious files'; find /tmp/src \( -iname '*.p12' -o -iname '*.jks' -o -iname '*.keystore' -o -iname 'key.properties' -o -iname '*.pem' -o -iname '*.mobileprovision' -o -iname 'GoogleService-Info.plist' -o -iname 'google-services.json' -o -iname '.env*' -o -iname 'server_config*.dart' -o -iname '*.apk' -o -iname '*.aab' -o -iname '*.exe' \) | head -40
-            echo '=== third_party'; ls -la /tmp/src/onyztv/third_party 2>&1 || true
-            echo '=== onyztv-web files'; find /tmp/src/onyztv-web -type f | sort
-            echo '=== branding/assets layout'; find /tmp/src/onyztv/branding /tmp/src/onyztv/assets -maxdepth 2 | sort
-            echo '=== flutter web/index.html'; cat /tmp/src/onyztv/web/index.html
-            echo '=== website index.html'; cat /tmp/src/onyztv-web/index.html
-            echo '=== make_update.py head'; head -200 /tmp/src/onyztv/scripts/make_update.py
-            echo '=== lib/data/updates'; ls -la /tmp/src/onyztv/lib/data/updates; head -80 /tmp/src/onyztv/lib/data/updates/*.dart
-            echo '=== ignored check'; rm -rf /tmp/igncheck && mkdir -p /tmp/igncheck && cd /tmp/igncheck && git init -q && cp /tmp/src/onyztv/.gitignore . && mkdir -p t && cd /tmp/src/onyztv && git -C /tmp/igncheck add -A --dry-run . 2>/dev/null | head -2 || true
-          } > /tmp/info.md 2>&1
-          # ignore check: use a throwaway git repo where we copy the package
-          rm -rf /tmp/ignrepo && mkdir -p /tmp/ignrepo && cp -a /tmp/src/onyztv/. /tmp/ignrepo/ && cd /tmp/ignrepo && git init -q && git add -A 2>/dev/null; git status --ignored --porcelain 2>/dev/null | grep '^!!' | head -100 > /tmp/ignored.txt; echo "=== IGNORED COUNT: $(wc -l < /tmp/ignored.txt)" >> /tmp/info.md; echo '=== IGNORED SAMPLE' >> /tmp/info.md; cat /tmp/ignored.txt >> /tmp/info.md; echo "=== staged file count: $(git ls-files | wc -l)" >> /tmp/info.md
-      - name: Push info
-        run: |
-          git config user.email "relay@example.com"
-          git config user.name "relay"
-          git checkout -b relay-info2
-          cp /tmp/info.md info-dump.md
-          git add -f info-dump.md
-          git commit -m "info dump 2" || true
-          git push -f origin HEAD:refs/heads/relay-info2
+          ls -la /tmp/onyztv.zip
+          rm -rf /tmp/src && mkdir -p /tmp/src
+          unzip -q /tmp/onyztv.zip -d /tmp/src
+          echo "--- gitattributes ---"
+          cat /tmp/src/onyztv/.gitattributes || true
+          git lfs install --local || true
+          # Flutter app -> repo root
+          rsync -a /tmp/src/onyztv/ ./ --exclude '.git'
+          # Static website -> website/
+          mkdir -p website
+          rsync -a /tmp/src/onyztv-web/ website/
+          # exact repo casing in website config/links
+          sed -i 's#MeerTech0/onyztv#MeerTech0/OnyzTV#g' website/config.js website/index.html
+          # allow website/ to be tracked (was ignored by app .gitignore)
+          sed -i '\#^/website/$#d' .gitignore
+          # remove temporary relay files
+          rm -f .relay-marker info-dump.md info-dump.txt listing.txt listing_head.txt
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git add -A
+          echo "--- staged files: $(git diff --cached --name-only | wc -l)"
+          echo "--- staged bytes: $(git diff --cached --name-only -z | xargs -0 -r du -ch 2>/dev/null | tail -1 || true)"
+          echo "--- server_config staged? '$(git ls-files lib/data/server_config.dart)'"
+          echo "--- website staged:"; git ls-files website
+          git commit -m "[import-done] Import OnyzTV Flutter app and website"
+          git push origin HEAD:refs/heads/arena/9b6fc3d9-onyztv
