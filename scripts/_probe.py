@@ -12,9 +12,10 @@ wz=zipfile.ZipFile(f'{B}/VyseTV-Windows.zip')
 open(f'{B}/win_so','wb').write(wz.read('VyseTV/data/app.so'))
 iz=zipfile.ZipFile(f'{B}/VyseTV-unsigned.ipa')
 open(f'{B}/ipa_app','wb').write(iz.read('Payload/Runner.app/Frameworks/App.framework/App'))
-lz=zipfile.ZipFile(f'{B}/VyseTV-x86_64.AppImage')
-open(f'{B}/lin_so','wb').write(lz.read('lib/libapp.so'))
-open(f'{B}/lin_exe','wb').write(lz.read('vyse_tv'))
+sh(f"cd {B} && rm -rf linx && mkdir linx && cd linx && chmod +x ../VyseTV-x86_64.AppImage && ../VyseTV-x86_64.AppImage --appimage-extract >/dev/null 2>&1")
+for src,dst in [(f'{B}/linx/squashfs-root/lib/libapp.so', f'{B}/lin_so'), (f'{B}/linx/squashfs-root/vyse_tv', f'{B}/lin_exe')]:
+    try: open(dst,'wb').write(open(src,'rb').read())
+    except Exception as e: print("missing", src, e)
 
 print("===== server config strings in binaries")
 for label, path in [('APK so', f'{B}/apk_so'), ('WIN so', f'{B}/win_so'), ('LIN so', f'{B}/lin_so'), ('IPA App', f'{B}/ipa_app')]:
