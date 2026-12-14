@@ -61,16 +61,32 @@ jobs:
           "$BT/aapt" dump badging work/identified.apk | head -3
       - name: Rebrand, align and sign APK
         run: |
-          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-          bash scripts/rebrand_apk_res.sh work/vector android/app/src/main/res/drawable/ic_notification.xml work/notif
-          python scripts/release_android.py \
-            --in work/identified.apk --out "dist/OnyzTV-Android-${{ matrix.abi }}.apk" \
-            --brand rebrand --notif work/notif/ic_notification.bin.xml \
-            --aapt2 "$BT/aapt2" --zipalign "$BT/zipalign" --apksigner "$BT/apksigner" \
-            --keystore release/onyztv-release.jks --ks-pass onyztv2026 --ks-alias onyztv \
-            --banner android/app/src/main/res/drawable-xhdpi/tv_banner.png \
-            --icon rebrand/onyztv_icon.png --align-out work/aligned.apk
-          "$BT/aapt" dump badging "dist/OnyzTV-Android-${{ matrix.abi }}.apk" | grep -F "package: name='com.onyzstudio.onyztv'"
+          set -o pipefail
+          {
+            BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+            bash scripts/rebrand_apk_res.sh work/vector android/app/src/main/res/drawable/ic_notification.xml work/notif
+            python scripts/release_android.py \\
+              --in work/identified.apk --out "dist/OnyzTV-Android-${{ matrix.abi }}.apk" \\
+              --brand rebrand --notif work/notif/ic_notification.bin.xml \\
+              --aapt2 "$BT/aapt2" --zipalign "$BT/zipalign" --apksigner "$BT/apksigner" \\
+              --keystore release/onyztv-release.jks --ks-pass onyztv2026 --ks-alias onyztv \\
+              --banner android/app/src/main/res/drawable-xhdpi/tv_banner.png \\
+              --icon rebrand/onyztv_icon.png --align-out work/aligned.apk
+            "$BT/aapt" dump badging "dist/OnyzTV-Android-${{ matrix.abi }}.apk" | grep -F "package: name='com.onyzstudio.onyztv'"
+          } 2>&1 | tee "dist/android-build.log"
+      - name: Preserve Android diagnostics
+        if: always()
+        env:
+          ABI: ${{ matrix.abi }}
+        run: |
+          mkdir -p ci-report
+          cp "dist/android-build.log" "ci-report/android-${ABI}.log" 2>/dev/null || echo 'build log not created' > "ci-report/android-${ABI}.log"
+          git config user.name relay
+          git config user.email relay@example.com
+          git checkout --orphan "relay-android-${ABI}"
+          git add -f "ci-report/android-${ABI}.log"
+          git commit -m "Android ${ABI} diagnostic"
+          git push -f origin "HEAD:refs/heads/relay-android-${ABI}"
       - uses: actions/upload-artifact@v4
         with:
           name: android-${{ matrix.abi }}
