@@ -539,6 +539,8 @@ def cmd_ipk(a) -> None:
                             app["title"] = "OnyzTV"
                             app["main"] = "onyztv"
                             app["iconColor"] = "#0c0c14"
+                            if a.version:
+                                app["version"] = a.version
                             data = json.dumps(app, separators=(",", ":")).encode("utf-8")
                         elif "/assets/brand/" in rel and os.path.basename(rel) in brand:
                             data = brand[os.path.basename(rel)]
@@ -612,6 +614,7 @@ def main() -> None:
     p.add_argument("--out", required=True)
     p.add_argument("--brand", required=True)
     p.add_argument("--webos-dir", required=True)
+    p.add_argument("--version", default="1.1.4")
     p.set_defaults(fn=cmd_ipk)
 
     a = ap.parse_args()

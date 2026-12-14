@@ -1,0 +1,149 @@
+name: Release OnyzTV
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_version:
+        description: Upstream VyseTV release to rebrand
+        required: true
+        default: '1.1.4'
+  push:
+    tags:
+      - 'onyztv-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64, armv7, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apktool
+          python -m pip install --upgrade pillow
+      - name: Select release version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then v="${GITHUB_REF_NAME#onyztv-v}"; else v="${{ inputs.upstream_version }}"; fi
+          echo "value=$v" >> "$GITHUB_OUTPUT"
+      - name: Download and change Android application identity
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          mkdir -p dist work
+          curl -fL --retry 3 "https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v${VERSION}/downloads/VyseTV-Android-${{ matrix.abi }}.apk" -o work/upstream.apk
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          echo "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)" >> "$GITHUB_PATH"
+          chmod +x scripts/rebrand_android_package.sh
+          scripts/rebrand_android_package.sh work/upstream.apk work/identified.apk work/apktool
+          aapt dump badging work/identified.apk | head -3
+      - name: Rebrand, align and sign APK
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          bash scripts/rebrand_apk_res.sh work/vector android/app/src/main/res/drawable/ic_notification.xml work/notif
+          python scripts/release_android.py \
+            --in work/identified.apk --out "dist/OnyzTV-Android-${{ matrix.abi }}.apk" \
+            --brand rebrand --notif work/notif/ic_notification.bin.xml \
+            --aapt2 "$BT/aapt2" --zipalign "$BT/zipalign" --apksigner "$BT/apksigner" \
+            --keystore release/onyztv-release.jks --ks-pass onyztv2026 --ks-alias onyztv \
+            --banner android/app/src/main/res/drawable-xhdpi/tv_banner.png \
+            --icon rebrand/onyztv_icon.png --align-out work/aligned.apk
+          "$BT/aapt" dump badging "dist/OnyzTV-Android-${{ matrix.abi }}.apk" | grep -F "package: name='com.onyzstudio.onyztv'"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ matrix.abi }}
+          path: dist/*.apk
+          if-no-files-found: error
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and rebrand AppImage
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.upstream_version }}
+        run: |
+          VERSION="${VERSION#onyztv-v}"
+          mkdir -p dist
+          curl -fL --retry 3 "https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v${VERSION}/downloads/VyseTV-${{ matrix.arch }}.AppImage" -o /tmp/upstream.AppImage
+          bash scripts/release_linux.sh "${{ matrix.arch }}" /tmp/upstream.AppImage "dist/OnyzTV-${{ matrix.arch }}.AppImage" "$GITHUB_WORKSPACE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+  webos:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rebrand webOS package
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.upstream_version }}
+        run: |
+          VERSION="${VERSION#onyztv-v}"
+          mkdir -p dist
+          curl -fL --retry 3 "https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v${VERSION}/downloads/VyseTV-LG-webOS26.ipk" -o /tmp/upstream.ipk
+          python scripts/rebrand.py ipk --in /tmp/upstream.ipk --out dist/OnyzTV-LG-webOS26.ipk --brand rebrand --webos-dir webos/meta --version "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webos
+          path: dist/*.ipk
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download and rebrand Windows package
+        shell: pwsh
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || inputs.upstream_version }}
+        run: |
+          $v = $env:VERSION -replace '^onyztv-v',''
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Invoke-WebRequest "https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v$v/downloads/VyseTV-Windows.zip" -OutFile "$env:RUNNER_TEMP\upstream.zip"
+          ./scripts/release_windows.ps1 -In "$env:RUNNER_TEMP\upstream.zip" -OutDir "$PWD\dist" -Repo "$PWD" -Version $v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [android, linux, webos, windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: OnyzTV ${{ github.ref_name }}
+          generate_release_notes: true
+          files: dist/*

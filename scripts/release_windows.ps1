@@ -75,7 +75,7 @@ bd = os.path.join(root, 'data', 'flutter_assets', 'assets', 'brand')
 for name, data in brand.items():
     open(os.path.join(bd, name), 'wb').write(data)
     print('  brand:', name)
-for rel in ['onyz_tv.exe', 'data/app.so', 'data/extra/onyz-usenet.exe']:
+for rel in ['onyz_tv.exe', 'data/app.so', 'onyz-usenet.exe', 'onyztv_llama.dll']:
     p = os.path.join(root, rel)
     if os.path.isfile(p):
         rep = {}
