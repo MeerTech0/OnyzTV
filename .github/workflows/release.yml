@@ -37,6 +37,17 @@ jobs:
           printf '#!/usr/bin/env bash\nexec java -jar "$RUNNER_TEMP/apktool.jar" "$@"\n' > "$RUNNER_TEMP/apktool"
           chmod +x "$RUNNER_TEMP/apktool"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Prepare private Android signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo 'Configure repository Actions secrets before releasing Android.'; exit 1; }
+          test -n "$ANDROID_KEYSTORE_PASSWORD" && test -n "$ANDROID_KEY_PASSWORD" && test -n "$ANDROID_KEY_ALIAS"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/onyztv-release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/onyztv-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
       - name: Select release version
         id: version
         shell: bash
@@ -57,6 +68,10 @@ jobs:
           AAPT="$BT/aapt" scripts/rebrand_android_package.sh work/upstream.apk work/identified.apk work/apktool
           "$BT/aapt" dump badging work/identified.apk | head -3
       - name: Rebrand, align and sign APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           bash scripts/rebrand_apk_res.sh work/vector android/app/src/main/res/drawable/ic_notification.xml work/notif
@@ -64,7 +79,8 @@ jobs:
             --in work/identified.apk --out "dist/OnyzTV-Android-${{ matrix.abi }}.apk" \
             --brand rebrand --notif work/notif/ic_notification.bin.xml \
             --aapt2 "$BT/aapt2" --zipalign "$BT/zipalign" --apksigner "$BT/apksigner" \
-            --keystore release/onyztv-release.jks --ks-pass onyztv2026 --ks-alias onyztv \
+            --keystore "$RUNNER_TEMP/onyztv-release.jks" --ks-pass "$ANDROID_KEYSTORE_PASSWORD" \
+            --key-pass "$ANDROID_KEY_PASSWORD" --ks-alias "$ANDROID_KEY_ALIAS" \
             --banner android/app/src/main/res/drawable-xhdpi/tv_banner.png \
             --icon rebrand/onyztv_icon.png --align-out work/aligned.apk
           "$BT/aapt" dump badging "dist/OnyzTV-Android-${{ matrix.abi }}.apk" | grep -F "package: name='com.onyzstudio.onyztv'"
