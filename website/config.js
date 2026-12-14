@@ -2,7 +2,7 @@ window.ONYZ_CONFIG = {
   appName: "OnyzTV",
   studioName: "Onyz Studio",
   founderName: "Sameer",
-  version: "1.0.0",
+  version: "1.1.4",
   license: "GPL-3.0",
   // Update this single value once you push the OnyzTV repo to your GitHub account:
   githubRepo: "MeerTech0/OnyzTV",

@@ -94,7 +94,7 @@
                 <h3>${p.name}</h3>
                 <div class="pc-minos">${p.minOs}</div>
               </div>
-              <img src="/assets/panther.svg" alt="" class="pc-panther" />
+              <img src="/assets/panther-512.png" alt="" class="pc-panther" />
             </div>
           </div>
           <div class="platform-body">
