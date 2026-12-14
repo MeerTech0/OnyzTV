@@ -5,7 +5,10 @@
 set -euo pipefail
 WORK="$1"; XML="$2"; OUT="$3"
 BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
-rm -rf "$WORK"; mkdir -p "$WORK/res/drawable"
+rm -rf "$WORK"; mkdir -p "$WORK/res/drawable" "$OUT"
+WORK="$(cd "$WORK" && pwd)"
+XML="$(realpath "$XML")"
+OUT="$(cd "$OUT" && pwd)"
 cp "$XML" "$WORK/res/drawable/ic_notification.xml"
 cat > "$WORK/AndroidManifest.xml" <<'XML'
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.onyzstudio.onyztv.res">
