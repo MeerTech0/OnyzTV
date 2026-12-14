@@ -7,34 +7,56 @@ permissions:
 jobs:
   relay:
     if: ${{ contains(github.event.head_commit.message, '[relay]') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Probe asset sizes
+      - name: Inspect builds and tools
         run: |
           BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
-          for f in VyseTV-Setup.exe VyseTV-Windows.zip VyseTV-Android-arm64.apk VyseTV-Android-armv7.apk VyseTV-Android-x86_64.apk VyseTV-macos.dmg VyseTV-x86_64.AppImage VyseTV-aarch64.AppImage VyseTV-unsigned.ipa VyseTV-AppleTV-unsigned.ipa VyseTV-LG-webOS26.ipk VyseTV-LG-webOS4-to-25.ipk VyseTV-Samsung-Tizen6.0.tpk VyseTV-Samsung-Tizen6.5.tpk VyseTV-Samsung-Tizen10.0.tpk; do
-            out=$(curl -sIL -m 40 -A "Mozilla/5.0" "$BASE/$f" | tr -d '\r' | awk 'BEGIN{code="";loc=""} /^HTTP\//{code=$2} tolower($1)=="location:"{loc=$2} tolower($1)=="content-length:"{len=$2} END{print code, len, substr(loc,1,90)}')
-            printf "%-35s %s\n" "$f" "$out"
-          done > /tmp/sizes.txt 2>&1
+          mkdir -p /tmp/b && cd /tmp/b
           {
-            echo "=== sizes"; cat /tmp/sizes.txt
-            echo "=== download arm64 apk"; curl -sSL -m 300 -A "Mozilla/5.0" -o /tmp/a.apk -w "http=%{http_code} size=%{size_download}\n" "$BASE/VyseTV-Android-arm64.apk" || true
-            ls -la /tmp/a.apk
-            echo "=== apk top"; unzip -l /tmp/a.apk | head -40
-            echo "=== apk icons"; unzip -l /tmp/a.apk | grep -iE 'mipmap|ic_launcher|flutter_assets/assets/brand|AndroidManifest' | head -40
-            echo "=== download windows zip"; curl -sSL -m 300 -A "Mozilla/5.0" -o /tmp/w.zip -w "http=%{http_code} size=%{size_download}\n" "$BASE/VyseTV-Windows.zip" || true
-            ls -la /tmp/w.zip
-            echo "=== win zip top"; unzip -l /tmp/w.zip | head -50
-            echo "=== win zip brand"; unzip -l /tmp/w.zip | grep -iE 'brand|icon|exe' | head -30
-            echo "=== apktool in apt?"; apt-cache policy apktool 2>/dev/null | head -5 || true
-            echo "=== java"; java -version 2>&1 | head -2 || true
-            echo "=== android sdk"; ls $ANDROID_HOME/build-tools 2>/dev/null || true
+            echo "=== tools"
+            echo "ANDROID_HOME=$ANDROID_HOME"
+            ls $ANDROID_HOME/build-tools 2>/dev/null || true
+            for t in apksigner zipalign aapt2 apktool rcedit wrestool icotool png2icns zip unzip squashfuse; do printf "%-10s %s\n" "$t" "$(command -v $t || echo MISSING)"; done
+            echo "--- apt apktool:"; apt-cache policy apktool 2>/dev/null | head -3 || true
+            echo "--- apt icnsutils:"; apt-cache policy icnsutils 2>/dev/null | head -3 || true
+            echo "=== download apk/ipa/ipk/tpk"
+            for f in VyseTV-Android-arm64.apk VyseTV-unsigned.ipa VyseTV-LG-webOS26.ipk VyseTV-Samsung-Tizen6.5.tpk VyseTV-Samsung-Tizen6.0.tpk VyseTV-LG-webOS4-to-25.ipk; do
+              curl -sSL -m 240 -A "Mozilla/5.0" -o "$f" "$BASE/$f" -w "$f http=%{http_code} size=%{size_download}\n" || true
+            done
+            ls -la
+            echo "=== APK badging"
+            BT=$(ls -d $ANDROID_HOME/build-tools/* 2>/dev/null | tail -1)
+            $BT/aapt2 dump badging VyseTV-Android-arm64.apk 2>&1 | head -25 || true
+            echo "=== APK manifest strings"
+            $BT/aapt2 dump xmltree VyseTV-Android-arm64.apk --file AndroidManifest.xml 2>&1 | head -45 || true
+            echo "=== APK signature"
+            $BT/apksigner verify --print-certs -v VyseTV-Android-arm64.apk 2>&1 | head -20 || true
+            echo "=== APK res tree icons"
+            unzip -l VyseTV-Android-arm64.apk | grep -E 'res/.*(ic_launcher|mipmap|drawable|launch|splash|tv_banner)|flutter_assets/assets/brand|lib/.*libapp' | head -60
+            echo "=== IPA list"
+            unzip -l VyseTV-unsigned.ipa | grep -vE 'Frameworks/' | head -60
+            echo "=== IPA plist"
+            unzip -p VyseTV-unsigned.ipa 'Payload/*.app/Info.plist' > /tmp/b/ipa_info.plist
+            python3 - <<'PY'
+import plistlib
+p=plistlib.load(open('/tmp/b/ipa_info.plist','rb'))
+for k in ['CFBundleName','CFBundleDisplayName','CFBundleExecutable','CFBundleIdentifier','CFBundleShortVersionString','CFBundleVersion','MinimumOSVersion']:
+    print(k, '=', p.get(k))
+PY
+            echo "=== IPK type"
+            head -c 16 VyseTV-LG-webOS26.ipk | od -c | head -2
+            (ar t VyseTV-LG-webOS26.ipk 2>&1 || tar tzf VyseTV-LG-webOS26.ipk 2>&1 | head -20) | head -10
+            echo "=== TPK list"
+            unzip -l VyseTV-Samsung-Tizen6.5.tpk 2>&1 | head -40
+            echo "=== TPK tizen manifest"
+            unzip -p VyseTV-Samsung-Tizen6.5.tpk tizen-manifest.xml 2>/dev/null | head -30 || true
           } > /tmp/probe.txt 2>&1
       - name: Report
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-sizes
+          git checkout -b relay-inspect
           cp /tmp/probe.txt probe.txt
           git add -f probe.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-sizes
+          git push -f origin HEAD:refs/heads/relay-inspect
