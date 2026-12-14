@@ -1,61 +1,53 @@
-import subprocess, re, os, zipfile, plistlib, struct, shutil
+import subprocess, re, os, zipfile, plistlib, struct
 
 def sh(c, timeout=900):
     r = subprocess.run(c, shell=True, capture_output=True, timeout=timeout)
     return (r.stdout + (r.stderr if r.returncode else b'')).decode('utf-8','replace')
 
 B='/tmp/b'
-# extract so files
 az=zipfile.ZipFile(f'{B}/VyseTV-Android-arm64.apk')
-open(f'{B}/apk_so','wb').write(az.read('lib/arm64-v8a/libapp.so'))
+so=az.read('lib/arm64-v8a/libapp.so')
+print("===== tokens containing vyse_tv exactly-ish")
+toks=sorted(set(m.group().decode() for m in re.finditer(rb'[A-Za-z0-9_./:-]+', so)))
+for pat in [r'vyse_tv', r'^vysetv', r'vysetv$', r'vyse-book', r'com\.vyse', r'vyse\.', r'lama', r'usenet\.so', r'libvyse']:
+    hits=[t for t in toks if re.search(pat,t)]
+    print(f"--- {pat}: {len(hits)}")
+    for h in hits[:60]: print("   ", h[:110])
+print("===== AssetManifest.bin strings")
+am=az.read('assets/flutter_assets/AssetManifest.bin')
+print("size", len(am))
+print(" ascii strings sample:", [s.decode('utf-8','ignore') for s in re.findall(rb'[\x20-\x7e]{4,}', am)][:40])
+print(" has brand:", [m.group().decode() for m in re.finditer(rb'[A-Za-z0-9_/.-]*brand[A-Za-z0-9_/.-]*', am)])
+print("===== assets in APK brand dir")
+print([n for n in az.namelist() if 'brand/' in n])
+print("===== manifest xmltree (label, scheme, package, authorities)")
+BT=sh("ls -d $ANDROID_HOME/build-tools/* | tail -1").strip()
+out=sh(f"{BT}/aapt2 dump xmltree --file AndroidManifest.xml {B}/VyseTV-Android-arm64.apk")
+print(" lines:", len(out.splitlines()))
+for line in out.splitlines():
+    if re.search(r'label|scheme|package=|authorit|provider|android:name|icon|banner|versionName|versionCode|LEANBACK|category', line):
+        print("  ", line.strip()[:160])
+print("===== launch_background + ic_notification xmltree")
+print(sh(f"{BT}/aapt2 dump xmltree --file res/Zn.xml {B}/VyseTV-Android-arm64.apk | head -40"))
+print(sh(f"{BT}/aapt2 dump xmltree --file res/vO1.xml {B}/VyseTV-Android-arm64.apk | head -40"))
+print("===== string app_name resource")
+print(sh(f"{BT}/aapt2 dump resources {B}/VyseTV-Android-arm64.apk 2>/dev/null | grep -A4 'string/app_name' | head -20"))
+print("===== android platforms")
+print(sh("ls $ANDROID_HOME/platforms | tail -4; ls $ANDROID_HOME/platforms/*/android.jar 2>/dev/null | tail -3"))
+print("===== webOS libapp.so tokens usenet/llama/voice/brand")
+sh(f"cd {B} && rm -rf wpk && mkdir wpk && cd wpk && ar x ../VyseTV-LG-webOS26.ipk && tar xzf data.tar.gz")
+wso=open(f'{B}/wpk/usr/palm/applications/com.vyse.vysetv/lib/libapp.so','rb').read()
+print("size",len(wso),"VyseTV",wso.count(b'VyseTV'),"vyse_tv",wso.count(b'vyse_tv'),"vysetv",wso.count(b'vysetv'))
+for pat in [rb'vyse-usenet', rb'libvyse[a-z_]*\.so', rb'libvysetv[a-z_.]*', rb'assets/brand/[a-z_.]*', rb'https://[a-z0-9./-]*vyse[a-z0-9./-]*']:
+    print(" ", pat, sorted(set(m.group().decode() for m in re.finditer(pat, wso)))[:10])
+print("===== appimage aarch64 squashfs offset scan")
+print(sh(f"cd {B} && python3 -c \"\nimport struct\nd=open('VyseTV-aarch64.AppImage','rb').read()\nidx=[]\nstart=0\nwhile True:\n    i=d.find(b'hsqs', start)\n    if i<0: break\n    idx.append(i); start=i+1\nprint('aarch64 hsqs:', idx[:5], 'size', len(d))\nd2=open('VyseTV-x86_64.AppImage','rb').read()\nidx2=[]; start=0\nwhile True:\n    i=d2.find(b'hsqs', start)\n    if i<0: break\n    idx2.append(i); start=i+1\nprint('x86 hsqs:', idx2[:5])\n\" ; chmod +x VyseTV-x86_64.AppImage && ./VyseTV-x86_64.AppImage --appimage-offset 2>&1; echo; ./VyseTV-x86_64.AppImage --appimage-extract >/dev/null 2>&1 && echo extract-ok; unsquashfs -s VyseTV-x86_64.AppImage 2>&1 | head -3"))
+print("===== windows zip data/flutter_assets assets layout + version.json")
 wz=zipfile.ZipFile(f'{B}/VyseTV-Windows.zip')
-open(f'{B}/win_so','wb').write(wz.read('VyseTV/data/app.so'))
-iz=zipfile.ZipFile(f'{B}/VyseTV-unsigned.ipa')
-open(f'{B}/ipa_app','wb').write(iz.read('Payload/Runner.app/Frameworks/App.framework/App'))
-sh(f"cd {B} && rm -rf linx && mkdir linx && cd linx && chmod +x ../VyseTV-x86_64.AppImage && ../VyseTV-x86_64.AppImage --appimage-extract >/dev/null 2>&1")
-for src,dst in [(f'{B}/linx/squashfs-root/lib/libapp.so', f'{B}/lin_so'), (f'{B}/linx/squashfs-root/vyse_tv', f'{B}/lin_exe')]:
-    try: open(dst,'wb').write(open(src,'rb').read())
-    except Exception as e: print("missing", src, e)
-
-print("===== server config strings in binaries")
-for label, path in [('APK so', f'{B}/apk_so'), ('WIN so', f'{B}/win_so'), ('LIN so', f'{B}/lin_so'), ('IPA App', f'{B}/ipa_app')]:
-    d = open(path,'rb').read()
-    ss = set(m.group().decode('utf-8','ignore') for m in re.finditer(rb'[\x20-\x7e]{6,}', d))
-    print(f"--- {label} ({len(d)})")
-    for pat in [r'sslip', r'latest\.json', r'api/vyse', r'vysetv\.cc', r'accounts\.', r'libvyse[a-z_]*\.so', r'libvysetv[a-z_]*', r'vysetv_llama', r'vyse-usenet', r'vyse_helm', r'vyse_mark', r'vysetv_mark', r'vysetv-phone', r'server_config', r'updateList', r'update_signature']:
-        hits = sorted(x for x in ss if re.search(pat, x))
-        if hits:
-            print("  ", pat, ":", [h[:120] for h in hits[:8]])
-print("===== linux executable strings vyse")
-lex = open(f'{B}/lin_exe','rb').read()
-for m in re.finditer(rb'[\x20-\x7e]{4,}', lex):
-    s=m.group().decode('utf-8','ignore')
-    if re.search(r'vyse|onyz', s, re.I): print("   ", s[:120])
-print("===== appimage offset check")
-for name in ['VyseTV-x86_64.AppImage','VyseTV-aarch64.AppImage']:
-    p=f'{B}/{name}'
-    if not os.path.exists(p): print("missing", name); continue
-    d=open(p,'rb').read(600000)
-    idx=d.find(b'hsqs')
-    print(" ", name, "size", os.path.getsize(p), "first hsqs at", idx, "head", d[:16])
-print("===== runtime download + magic")
-print(sh(f"cd {B} && for a in x86_64 aarch64; do curl -fsSL -o rt_$a https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$a; done; ls -l rt_*; sha256sum rt_*; xxd -l 24 rt_x86_64; xxd -l 24 rt_aarch64"))
-print("===== apt squashfs")
-print(sh("(sudo apt-get update -qq && sudo apt-get install -y -qq squashfs-tools) 2>&1 | tail -2; which mksquashfs unsquashfs; mksquashfs -version 2>&1 | head -2"))
-print("===== APK resources dump app_name")
-print(sh(f"BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); $BT/aapt2 dump resources {B}/VyseTV-Android-arm64.apk 2>/dev/null | grep -B2 -A4 -E 'app_name|ic_launcher|tv_banner' | head -60"))
-print("===== IPA Info.plist icons keys")
-info = plistlib.loads(iz.read('Payload/Runner.app/Info.plist'))
-print("CFBundleIcons:", info.get('CFBundleIcons'))
-print("CFBundleIcons~ipad:", info.get('CFBundleIcons~ipad'))
-print("CFBundleURLTypes:", info.get('CFBundleURLTypes'))
-print("CFBundleName:", info.get('CFBundleName'), "DisplayName:", info.get('CFBundleDisplayName'), "Id:", info.get('CFBundleIdentifier'))
-print("===== IPA launch screen nib strings")
-sh(f"cd {B} && rm -rf ipa2 && mkdir ipa2 && cd ipa2 && unzip -q ../VyseTV-unsigned.ipa 'Payload/Runner.app/Base.lproj/*'")
-print(sh(f"strings -n 4 {B}/ipa2/Payload/Runner.app/Base.lproj/LaunchScreen.storyboardc/* | head -20"))
-print("===== app.so: 'vysetv' distinct tokens (len check)")
-for label,path in [('apk',f'{B}/apk_so'),('win',f'{B}/win_so'),('lin',f'{B}/lin_so')]:
-    d=open(path,'rb').read()
-    toks=set(m.group().decode() for m in re.finditer(rb'[A-Za-z0-9_./:-]*vyse[A-Za-z0-9_./:-]*', d))
-    print(f"--- {label}: {len(toks)} distinct tokens")
-    for t in sorted(toks)[:80]: print("    ", t[:120])
+print([n for n in wz.namelist() if 'assets/' in n][:12])
+v=wz.read('VyseTV/data/flutter_assets/version.json') if 'VyseTV/data/flutter_assets/version.json' in wz.namelist() else b''
+print("version.json:", v[:200])
+amw=wz.read('VyseTV/data/flutter_assets/AssetManifest.bin')
+print("win AssetManifest brand:", [m.group().decode() for m in re.finditer(rb'[A-Za-z0-9_/.-]*brand[A-Za-z0-9_/.-]*', amw)])
+print("===== Windows exe has ASCII VyseTV?", wz.read('VyseTV/vyse_tv.exe').count(b'VyseTV'), wz.read('VyseTV/vyse_tv.exe').count(b'vyse_tv'))
+print("===== Setup.exe strings? (inno setup)")

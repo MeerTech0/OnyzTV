@@ -10,12 +10,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Probe ubuntu
+      - name: Probe final details
         run: |
           BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
           mkdir -p /tmp/b && cd /tmp/b
           {
-            for f in VyseTV-Android-arm64.apk VyseTV-Windows.zip VyseTV-x86_64.AppImage VyseTV-aarch64.AppImage VyseTV-unsigned.ipa; do
+            for f in VyseTV-Android-arm64.apk VyseTV-Windows.zip VyseTV-LG-webOS26.ipk VyseTV-x86_64.AppImage VyseTV-aarch64.AppImage; do
               [ -f "$f" ] || curl -sSL -m 300 -A "Mozilla/5.0" -o "$f" "$BASE/$f" || true
             done
             python3 "$GITHUB_WORKSPACE/scripts/_probe.py" 2>&1 || true
@@ -23,7 +23,44 @@ jobs:
       - name: Report
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-p-ubu
+          git checkout -b relay-probe7
           cp /tmp/probe.txt probe.txt
           git add -f probe.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-p-ubu
+          git push -f origin HEAD:refs/heads/relay-probe7
+  mac:
+    if: ${{ contains(github.event.head_commit.message, '[relay]') }}
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe mac dmg
+        run: |
+          BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
+          mkdir -p /tmp/b && cd /tmp/b
+          {
+            echo "macos: $(sw_vers -productVersion) arch $(uname -m) xcode $(xcodebuild -version 2>/dev/null | head -1)"
+            which actool xcrun hdiutil codesign python3
+            xcrun --find actool
+            curl -sSL -m 300 -A "Mozilla/5.0" -o VyseTV-macos.dmg "$BASE/VyseTV-macos.dmg"
+            ls -la VyseTV-macos.dmg
+            mkdir -p /tmp/mnt && hdiutil attach -nobrowse -readonly -mountpoint /tmp/mnt VyseTV-macos.dmg
+            echo "--- dmg contents:"; ls -la /tmp/mnt
+            APP=$(ls -d /tmp/mnt/*.app | head -1); echo "app=$APP"
+            echo "--- app tree:"; find "$APP" -maxdepth 3 -not -path '*/Frameworks/*' | head -60
+            echo "--- Info.plist:"; plutil -p "$APP/Contents/Info.plist" | head -60
+            echo "--- MacOS:"; ls -la "$APP/Contents/MacOS"
+            echo "--- Resources:"; ls -la "$APP/Contents/Resources" | head -30
+            echo "--- Frameworks:"; ls "$APP/Contents/Frameworks" | head -30
+            echo "--- binary VyseTV counts:"; for f in "$APP/Contents/MacOS/"*; do echo "$f: $(strings -a "$f" | grep -c VyseTV) VyseTV, $(strings -a "$f" | grep -c vyse_tv) vyse_tv"; done
+            APPFR="$APP/Contents/Frameworks/App.framework"; ls -la "$APPFR" 2>/dev/null | head; find "$APP" -name 'App.framework' -o -name 'flutter_assets' | head
+            FSO=$(find "$APP" -name 'libapp.so' -o -path '*App.framework/Versions/A/App' -o -path '*App.framework/App' | head -3); echo "flutter blobs: $FSO"
+            for f in $FSO; do echo "$f: $(strings -a "$f" | grep -c VyseTV) VyseTV $(strings -a "$f" | grep -c vysetv) vysetv"; done
+            find "$APP" -path '*flutter_assets/assets/brand*' -type f | head
+            hdiutil detach /tmp/mnt
+          } > /tmp/probe_mac.txt 2>&1
+      - name: Report mac
+        run: |
+          git config user.email "relay@example.com"; git config user.name "relay"
+          git checkout -b relay-probe7-mac
+          cp /tmp/probe_mac.txt probe_mac.txt
+          git add -f probe_mac.txt && git commit -m probe || true
+          git push -f origin HEAD:refs/heads/relay-probe7-mac
