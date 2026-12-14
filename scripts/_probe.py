@@ -15,11 +15,11 @@ def ctx(data, needle):
         i += 1
     return out
 
-az = zipfile.ZipFile(f'{B}/VyseTV-x86_64.AppImage')
+az = None
 # use extracted squashfs if present else extract
 if not os.path.exists(f'{B}/linx/squashfs-root/lib/libapp.so'):
     subprocess.run(f"cd {B} && rm -rf linx && mkdir linx && cd linx && unzip -q ../VyseTV-x86_64.AppImage 'lib/libapp.so' 2>/dev/null || (chmod +x ../VyseTV-x86_64.AppImage && ../VyseTV-x86_64.AppImage --appimage-extract >/dev/null 2>&1 && cp squashfs-root/lib/libapp.so ../lin_so)", shell=True)
-so = open(f'{B}/lin_so','rb').read() if os.path.exists(f'{B}/lin_so') else az.read('lib/libapp.so')
+so = open(f'{B}/lin_so','rb').read()
 print("so len", len(so))
 
 print("===== contexts: 'vysetv' (lowercase, excluding package:vyse_tv noise)")
