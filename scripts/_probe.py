@@ -1,31 +1,35 @@
-import zipfile, subprocess, re, os
+import zipfile, re, os
 
 B='/tmp/b'
 so = open(f'{B}/libapp.so','rb').read()
-print("so size", len(so))
-for s in [b'FIND YOUR NEXT OBSESSION', b'assets/brand/vyse_helm.svg', b'assets/brand/vyse_mark.svg', b'VyseTV, its version']:
-    idx = so.find(s)
-    print(f"{s!r} at {idx}")
-    if idx > 0:
-        a = idx - 48
-        chunk = so[a:idx+len(s)+16]
-        print("   hex:", chunk.hex())
-        print("   ascii:", ''.join(chr(c) if 32<=c<127 else '.' for c in chunk))
-
-# find standalone single-char strings 'V','y','s','e','T'
-# Candidate: pattern where byte before char = length smi? try offsets where so[i]==0x02 (len 1 Smi?) and so[i+?]
-for ch in b'VyseT':
-    occ = [m.start() for m in re.finditer(re.escape(bytes([ch])), so)]
-    print(f"char {chr(ch)!r}: total occurrences {len(occ)}")
-# find sequences V,y,s,e,T,V within short span
-pat = re.compile(rb'V.{0,64}?y.{0,64}?s.{0,64}?e.{0,64}?T.{0,64}?V', re.S)
-hits = [m.start() for m in pat.finditer(so)]
-print("V..y..s..e..T..V clusters:", len(hits), hits[:10])
-for h in hits[:5]:
-    seg = so[max(0,h-16):h+120]
-    print("  cluster@", h, seg.hex()[:200])
-print("count 'FIND YOUR NEXT OBSESSION':", so.count(b'FIND YOUR NEXT OBSESSION'))
-print("count 'Who\'s watching?':", so.count(b"Who's watching?"))
-# check for other intro strings
-for s in [b'VyseTV', b'Vyse', b'V', b'FIND YOUR NEXT OBSESSION']:
+print("== intro letter cluster search")
+for target in [b'\x82V\x82y\x82s\x82e\x82T\x82V', b'\x82y\x82s\x82e', b'\x82V\x82y\x82s\x82e\x82T']:
+    print(repr(target), so.count(target), [m.start() for m in re.finditer(re.escape(target), so)][:5])
+print("== single char strings around: print context for each occurrence of 82V82y")
+for m in re.finditer(rb'\x82V\x82y', so):
+    i=m.start(); print(i, so[max(0,i-24):i+44])
+print("== asset strings")
+for s in [b'assets/brand/vyse_helm.svg', b'assets/brand/vyse_mark.svg']:
     print(s, so.count(s))
+print("== update URLs")
+for s in [b'https://updates.vysetv.cc/latest.json', b'https://62-83-94-66.sslip.io/updates/latest.json', b'https://62-83-94-66.sslip.io/plugins/index.json', b'https://62-83-94-66.sslip.io/api/vyse/hello', b'https://vysetv.cc/assets/icon-512.png', b'https://vysetv.cc']:
+    idxs = [m.start() for m in re.finditer(re.escape(s), so)]
+    print(f"  {s!r}: {len(idxs)} @ {idxs[:3]}")
+    for i in idxs[:2]:
+        print("     hex pre:", so[max(0,i-4):i].hex(), "post:", so[i+len(s):i+len(s)+4].hex())
+print("== vysetv scheme occurrences")
+print("  vysetv:// count:", so.count(b'vysetv://'), " vysetv-phone:", so.count(b'vysetv-phone'), " vyse-book://:", so.count(b'vyse-book://'))
+print("== AndroidManifest utf16 VyseTV & vysetv")
+man = open(f'{B}/apk/AndroidManifest.xml','rb').read()
+print("  label utf16:", man.count('VyseTV'.encode('utf-16le')), "scheme utf16:", man.count('vysetv'.encode('utf-16le')), "scheme ascii:", man.count(b'vysetv'))
+print("== AssetManifest + brand entries")
+az = zipfile.ZipFile(f'{B}/VyseTV-Android-arm64.apk')
+print("  brand entries:", [n for n in az.namelist() if 'brand/' in n])
+for info in az.infolist():
+    if info.filename.startswith('assets/flutter_assets/assets/brand/'):
+        print("   ", info.filename, info.compress_type, info.file_size)
+print("== res icon entries dims check")
+import struct
+def dims(d): return struct.unpack('>II', d[16:24])
+for n in ['res/9w.png','res/yn.png','res/FS.png','res/RJ.png','res/o-.png','res/9n.png']:
+    print("  ", n, dims(az.read(n)), az.getinfo(n).compress_type)

@@ -6,11 +6,11 @@ permissions:
   contents: write
 jobs:
   ubu:
-    if: ${{ contains(github.event.head_commit.message, '[relay-p10]') }}
+    if: ${{ contains(github.event.head_commit.message, '[relay-p11]') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Probe 10
+      - name: Probe 11
         run: |
           set +e
           BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
@@ -20,24 +20,51 @@ jobs:
             unzip -q -o VyseTV-Android-arm64.apk 'lib/arm64-v8a/libapp.so' 'assets/flutter_assets/AssetManifest.bin' 'AndroidManifest.xml' 'resources.arsc' -d apk
             cp apk/lib/arm64-v8a/libapp.so libapp.so
             python3 "$GITHUB_WORKSPACE/scripts/_probe.py" 2>&1
-          } > /tmp/probe10.txt 2>&1
+            echo "=== windows zip exe utf16 strings"
+            curl -sSL -m 300 -A "Mozilla/5.0" -o VyseTV-Windows.zip "$BASE/VyseTV-Windows.zip"
+            mkdir -p win && cd win && unzip -q -o ../VyseTV-Windows.zip 'VyseTV/vyse_tv.exe' 'VyseTV/data/app.so' 'VyseTV/data/flutter_assets/AssetManifest.bin' && cd ..
+            python3 -c "
+import re
+exe=open('/tmp/b/win/VyseTV/vyse_tv.exe','rb').read()
+for pat in ['VyseTV','vyse_tv','vyse_tv.exe','com.vyse','Software\\\\VyseTV']:
+    b=pat.encode('utf-16le')
+    print(' exe u16', pat, exe.count(b))
+for pat in [b'VyseTV', b'vyse_tv', b'vyse_tv.exe']:
+    print(' exe ascii', pat, exe.count(pat))
+wso=open('/tmp/b/win/VyseTV/data/app.so','rb').read()
+print(' win so intro cluster:', wso.count(b'\\x82V\\x82y\\x82s\\x82e\\x82T\\x82V'))
+print(' win so VyseTV:', wso.count(b'VyseTV'))
+"
+          } > /tmp/probe11.txt 2>&1
       - name: Report
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-p10
-          cp /tmp/probe10.txt probe10.txt
-          git add -f probe10.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-p10
-  mac:
-    if: ${{ contains(github.event.head_commit.message, '[relay-p10]') }}
-    runs-on: macos-15
+          git checkout -b relay-p11
+          cp /tmp/probe11.txt probe11.txt
+          git add -f probe11.txt && git commit -m probe || true
+          git push -f origin HEAD:refs/heads/relay-p11
+  win:
+    if: ${{ contains(github.event.head_commit.message, '[relay-p11]') }}
+    runs-on: windows-latest
     steps:
-      - name: Hello mac
+      - name: Win tools
+        shell: pwsh
         run: |
-          echo "mac ok $(date)" > /tmp/mac10.txt
-          sw_vers >> /tmp/mac10.txt
-      - name: Report mac
-        uses: actions/upload-artifact@v4
-        with:
-          name: mac10
-          path: /tmp/mac10.txt
+          $out = @()
+          $out += "date $(Get-Date)"
+          $out += "ISCC6 x86: $(Test-Path '${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe')"
+          $out += "ISCC6 x64: $(Test-Path '${env:ProgramFiles}\Inno Setup 6\ISCC.exe')"
+          $out += "choco: $((Get-Command choco -ErrorAction SilentlyContinue).Source)"
+          $out += "winget: $((Get-Command winget -ErrorAction SilentlyContinue).Source)"
+          $out += "python: $((Get-Command python -ErrorAction SilentlyContinue).Source)"
+          $out += "7z: $(Test-Path '${env:ProgramFiles}-Zipz.exe')"
+          $out += "ProgramFiles x86 list: $((Get-ChildItem '${env:ProgramFiles(x86)}' -Name) -join ', ')"
+          $out | Out-File -Encoding utf8 /tmp/wintools.txt
+      - name: Report win
+        shell: bash
+        run: |
+          git config user.email "relay@example.com"; git config user.name "relay"
+          git checkout -b relay-p11-win
+          cp /tmp/wintools.txt wintools.txt
+          git add -f wintools.txt && git commit -m probe || true
+          git push -f origin HEAD:refs/heads/relay-p11-win
