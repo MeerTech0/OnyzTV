@@ -6,42 +6,38 @@ permissions:
   contents: write
 jobs:
   ubu:
-    if: ${{ contains(github.event.head_commit.message, '[relay-p9]') }}
+    if: ${{ contains(github.event.head_commit.message, '[relay-p10]') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Probe 9
+      - name: Probe 10
         run: |
           set +e
           BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
           mkdir -p /tmp/b && cd /tmp/b
           {
-            echo "=== tools"
-            which convert java keytool unzip zip ar tar 2>&1; convert -version | head -1
-            echo "=== aapt2 compile+link vector trick"
-            BT=$(ls -d $ANDROID_HOME/build-tools/* | tail -1); echo "BT=$BT"
-            rm -rf /tmp/vec && mkdir -p /tmp/vec/res/drawable && cp "$GITHUB_WORKSPACE/branding/ic_notification.xml" /tmp/vec/res/drawable/ic_notification.xml
-            printf '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.onyz.test"><application android:label="T"/></manifest>' > /tmp/vec/AndroidManifest.xml
-            $BT/aapt2 compile --dir /tmp/vec/res -o /tmp/vec/compiled.zip 2>&1
-            $BT/aapt2 link -o /tmp/vec/dummy.apk -I $ANDROID_HOME/platforms/android-37.2/android.jar --manifest /tmp/vec/AndroidManifest.xml /tmp/vec/compiled.zip 2>&1 | head -5
-            ls -la /tmp/vec/dummy.apk
-            mkdir -p /tmp/vec/out && cd /tmp/vec/out && unzip -o -q ../dummy.apk 2>/dev/null; find . -type f | head -10
-            echo "=== strings"
             curl -sSL -m 300 -A "Mozilla/5.0" -o VyseTV-Android-arm64.apk "$BASE/VyseTV-Android-arm64.apk"
             unzip -q -o VyseTV-Android-arm64.apk 'lib/arm64-v8a/libapp.so' 'assets/flutter_assets/AssetManifest.bin' 'AndroidManifest.xml' 'resources.arsc' -d apk
+            cp apk/lib/arm64-v8a/libapp.so libapp.so
             python3 "$GITHUB_WORKSPACE/scripts/_probe.py" 2>&1
-            echo "=== tools install"
-            sudo apt-get update -qq >/dev/null 2>&1; sudo apt-get install -y -qq squashfs-tools >/dev/null 2>&1; which unsquashfs mksquashfs
-            echo "=== appimage offsets"
-            for f in VyseTV-x86_64.AppImage VyseTV-aarch64.AppImage; do
-              curl -sSL -m 300 -A "Mozilla/5.0" -o $f "$BASE/$f"
-              python3 -c "d=open('$f','rb').read(400000); print('$f', 'hsqs@', d.find(b'hsqs'))"
-            done
-          } > /tmp/probe9.txt 2>&1
+          } > /tmp/probe10.txt 2>&1
       - name: Report
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-p9
-          cp /tmp/probe9.txt probe9.txt
-          git add -f probe9.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-p9
+          git checkout -b relay-p10
+          cp /tmp/probe10.txt probe10.txt
+          git add -f probe10.txt && git commit -m probe || true
+          git push -f origin HEAD:refs/heads/relay-p10
+  mac:
+    if: ${{ contains(github.event.head_commit.message, '[relay-p10]') }}
+    runs-on: macos-15
+    steps:
+      - name: Hello mac
+        run: |
+          echo "mac ok $(date)" > /tmp/mac10.txt
+          sw_vers >> /tmp/mac10.txt
+      - name: Report mac
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac10
+          path: /tmp/mac10.txt
