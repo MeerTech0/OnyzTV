@@ -5,31 +5,9 @@ on:
 permissions:
   contents: write
 jobs:
-  ubu:
-    if: ${{ contains(github.event.head_commit.message, '[relay]') }}
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Probe final details
-        run: |
-          BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
-          mkdir -p /tmp/b && cd /tmp/b
-          {
-            for f in VyseTV-Android-arm64.apk VyseTV-Windows.zip VyseTV-LG-webOS26.ipk VyseTV-x86_64.AppImage VyseTV-aarch64.AppImage; do
-              [ -f "$f" ] || curl -sSL -m 300 -A "Mozilla/5.0" -o "$f" "$BASE/$f" || true
-            done
-            python3 "$GITHUB_WORKSPACE/scripts/_probe.py" 2>&1 || true
-          } > /tmp/probe.txt 2>&1
-      - name: Report
-        run: |
-          git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-probe7
-          cp /tmp/probe.txt probe.txt
-          git add -f probe.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-probe7
   mac:
-    if: ${{ contains(github.event.head_commit.message, '[relay]') }}
-    runs-on: macos-14
+    if: ${{ contains(github.event.head_commit.message, '[relay-mac]') }}
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Probe mac dmg
@@ -37,30 +15,61 @@ jobs:
           BASE="https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads"
           mkdir -p /tmp/b && cd /tmp/b
           {
-            echo "macos: $(sw_vers -productVersion) arch $(uname -m) xcode $(xcodebuild -version 2>/dev/null | head -1)"
-            which actool xcrun hdiutil codesign python3
-            xcrun --find actool
+            echo "macos: $(sw_vers -productVersion) arch $(uname -m)"
             curl -sSL -m 300 -A "Mozilla/5.0" -o VyseTV-macos.dmg "$BASE/VyseTV-macos.dmg"
             ls -la VyseTV-macos.dmg
             mkdir -p /tmp/mnt && hdiutil attach -nobrowse -readonly -mountpoint /tmp/mnt VyseTV-macos.dmg
             echo "--- dmg contents:"; ls -la /tmp/mnt
             APP=$(ls -d /tmp/mnt/*.app | head -1); echo "app=$APP"
-            echo "--- app tree:"; find "$APP" -maxdepth 3 -not -path '*/Frameworks/*' | head -60
-            echo "--- Info.plist:"; plutil -p "$APP/Contents/Info.plist" | head -60
+            echo "--- app tree:"; find "$APP" -maxdepth 3 -not -path '*/Frameworks/*' -not -path '*/PlugIns/*' | head -60
+            echo "--- Info.plist:"; plutil -p "$APP/Contents/Info.plist" | head -40
             echo "--- MacOS:"; ls -la "$APP/Contents/MacOS"
             echo "--- Resources:"; ls -la "$APP/Contents/Resources" | head -30
-            echo "--- Frameworks:"; ls "$APP/Contents/Frameworks" | head -30
-            echo "--- binary VyseTV counts:"; for f in "$APP/Contents/MacOS/"*; do echo "$f: $(strings -a "$f" | grep -c VyseTV) VyseTV, $(strings -a "$f" | grep -c vyse_tv) vyse_tv"; done
-            APPFR="$APP/Contents/Frameworks/App.framework"; ls -la "$APPFR" 2>/dev/null | head; find "$APP" -name 'App.framework' -o -name 'flutter_assets' | head
-            FSO=$(find "$APP" -name 'libapp.so' -o -path '*App.framework/Versions/A/App' -o -path '*App.framework/App' | head -3); echo "flutter blobs: $FSO"
-            for f in $FSO; do echo "$f: $(strings -a "$f" | grep -c VyseTV) VyseTV $(strings -a "$f" | grep -c vysetv) vysetv"; done
-            find "$APP" -path '*flutter_assets/assets/brand*' -type f | head
+            echo "--- Frameworks:"; ls "$APP/Contents/Frameworks" | head -20
+            echo "--- binary:"; for f in "$APP/Contents/MacOS/"*; do echo "$f: VyseTV=$(strings -a "$f" | grep -c VyseTV) vyse_tv=$(strings -a "$f" | grep -c vyse_tv) com.vyse=$(strings -a "$f" | grep -c com.vyse)"; done
+            find "$APP" -name 'App.framework' -maxdepth 4; find "$APP" -name 'flutter_assets' -maxdepth 5
+            F=$(find "$APP" -path '*App.framework/App' | head -1); echo "App blob: $F"; strings -a "$F" | grep -c VyseTV
+            find "$APP" -path '*flutter_assets/assets/brand*' -type f
+            echo "--- icon:"; ls -la "$APP/Contents/Resources/"*.icns 2>/dev/null; sips -g pixelWidth -g pixelHeight "$APP/Contents/Resources/"*.icns 2>/dev/null | head
+            echo "--- actool:"; xcrun --find actool 2>&1; which iconutil sips
             hdiutil detach /tmp/mnt
           } > /tmp/probe_mac.txt 2>&1
       - name: Report mac
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-probe7-mac
+          git checkout -b relay-mac2
           cp /tmp/probe_mac.txt probe_mac.txt
           git add -f probe_mac.txt && git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-probe7-mac
+          git push -f origin HEAD:refs/heads/relay-mac2
+  linux:
+    if: ${{ contains(github.event.head_commit.message, '[relay-mac]') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe tools
+        run: |
+          {
+            echo "--- docker:"; which docker; docker --version 2>&1; docker info 2>&1 | head -3
+            echo "--- convert:"; which convert; convert -version 2>&1 | head -1
+            echo "--- wine:"; which wine; apt-cache policy wine64 2>/dev/null | head -3
+            echo "--- appimage tools download:"; cd /tmp && curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage && chmod +x appimagetool && APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool --version 2>&1 | head -3
+            echo "--- unsquashfs -s of original x86 AppImage at offset:"
+            curl -sSL -m 300 -A Mozilla/5.0 -o VyseTV-x86_64.AppImage "https://gitlab.com/ayman707-ux/vysetvdownloads/-/releases/v1.1.4/downloads/VyseTV-x86_64.AppImage"
+            sudo apt-get update -qq >/dev/null 2>&1; sudo apt-get install -y -qq squashfs-tools >/dev/null 2>&1; which unsquashfs mksquashfs
+            unsquashfs -s -o 194183 VyseTV-x86_64.AppImage 2>&1 | head -20
+            echo "--- docker innosetup test:"
+            mkdir -p /tmp/is && printf '[Setup]\nAppName=Test\nOutputBaseFilename=TestSetup\n[Files]\n' > /tmp/is/t.iss && printf 'hello' > /tmp/is/a.txt
+            timeout 180 docker run --rm -v /tmp/is:/work amake/innosetup iscc /work/t.iss 2>&1 | tail -8
+            ls -la /tmp/is
+            echo "--- source repo webos packer:"
+            ls linux/packaging webos 2>/dev/null; ls scripts | head -40
+            echo "--- repo build workflows:"
+            ls .github/workflows
+          } > /tmp/probe_tools.txt 2>&1
+      - name: Report linux
+        run: |
+          git config user.email "relay@example.com"; git config user.name "relay"
+          git checkout -b relay-tools
+          cp /tmp/probe_tools.txt probe_tools.txt
+          git add -f probe_tools.txt && git commit -m probe || true
+          git push -f origin HEAD:refs/heads/relay-tools
