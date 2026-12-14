@@ -31,5 +31,5 @@ PY
 mkdir -p "$(dirname "$OUT")"
 apktool b "$WORK/decoded" -o "$OUT"
 # Ensure the APK has the new package identity before signing/rebranding.
-aapt dump badging "$OUT" | grep -F "package: name='$NEW'" >/dev/null
+"${AAPT:-aapt}" dump badging "$OUT" | grep -F "package: name='$NEW'" >/dev/null
 printf 'rebuilt package identity: %s\n' "$NEW"

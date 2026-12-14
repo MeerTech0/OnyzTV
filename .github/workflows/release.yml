@@ -57,8 +57,8 @@ jobs:
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           echo "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)" >> "$GITHUB_PATH"
           chmod +x scripts/rebrand_android_package.sh
-          scripts/rebrand_android_package.sh work/upstream.apk work/identified.apk work/apktool
-          aapt dump badging work/identified.apk | head -3
+          AAPT="$BT/aapt" scripts/rebrand_android_package.sh work/upstream.apk work/identified.apk work/apktool
+          "$BT/aapt" dump badging work/identified.apk | head -3
       - name: Rebrand, align and sign APK
         run: |
           BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
