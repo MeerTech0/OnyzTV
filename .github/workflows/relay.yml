@@ -6,19 +6,20 @@ permissions:
   contents: write
 jobs:
   lin:
-    if: ${{ contains(github.event.head_commit.message, '[relay-p14]') }}
+    if: ${{ contains(github.event.head_commit.message, '[relay-p15]') }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Probe 14
-        run: bash "$GITHUB_WORKSPACE/scripts/_probe_p14.sh" > /tmp/probe14.txt 2>&1
+      - name: Probe 15
+        run: bash "$GITHUB_WORKSPACE/scripts/_probe_p15.sh" > /tmp/probe15.txt 2>&1
       - name: Report
         if: always()
         run: |
           git config user.email "relay@example.com"
           git config user.name "relay"
-          git checkout -b relay-p14
-          cp /tmp/probe14.txt probe14.txt || true
-          git add -f probe14.txt
+          git checkout -b relay-p15
+          cp /tmp/probe15.txt probe15.txt || true
+          git add -f probe15.txt
           git commit -m probe || true
-          git push -f origin HEAD:refs/heads/relay-p14
+          git push -f origin HEAD:refs/heads/relay-p15
