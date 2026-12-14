@@ -5,25 +5,41 @@ on:
 permissions:
   contents: write
 jobs:
-  key:
-    if: ${{ contains(github.event.head_commit.message, '[relay-key]') }}
-    runs-on: ubuntu-24.04
+  win:
+    if: ${{ contains(github.event.head_commit.message, '[relay-runners]') }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Make keystore
+      - name: Win tools
+        shell: pwsh
         run: |
-          set -e
-          mkdir -p release
-          keytool -genkeypair -v -keystore release/onyztv-release.jks -alias onyztv -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass onyztv2026 -keypass onyztv2026 \
-            -dname "CN=Onyz Studio, OU=OnyzTV, O=Onyz Studio, L=Gujranwala, ST=Punjab, C=PK" 2>&1 | tail -3
-          keytool -list -v -keystore release/onyztv-release.jks -storepass onyztv2026 | grep -E "Alias|Owner|SHA256|Valid" | head -6
-          base64 -w0 release/onyztv-release.jks > /tmp/keystore.b64
-          wc -c /tmp/keystore.b64
+          "win ok $(Get-Date)"
+          Get-Command ISCC -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          ls "${env:ProgramFiles(x86)}" | Select-Object -ExpandProperty Name | Out-String
+          Get-Command choco -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source
+          Set-Content -Path win.txt -Value "ok"
+      - name: Report
+        shell: bash
+        run: |
+          git config user.email "relay@example.com"; git config user.name "relay"
+          git checkout -b relay-win
+          git add -f win.txt && git commit -m win || true
+          git push -f origin HEAD:refs/heads/relay-win
+  mac:
+    if: ${{ contains(github.event.head_commit.message, '[relay-runners]') }}
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mac tools
+        run: |
+          echo "mac ok $(date) $(sw_vers -productVersion) $(uname -m)"
+          xcrun --find actool
+          which hdiutil iconutil sips
+          echo ok > mac.txt
       - name: Report
         run: |
           git config user.email "relay@example.com"; git config user.name "relay"
-          git checkout -b relay-keystore
-          cp /tmp/keystore.b64 keystore.b64
-          git add -f keystore.b64 && git commit -m key || true
-          git push -f origin HEAD:refs/heads/relay-keystore
+          git checkout -b relay-mac
+          git add -f mac.txt && git commit -m mac || true
+          git push -f origin HEAD:refs/heads/relay-mac
