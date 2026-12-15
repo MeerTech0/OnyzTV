@@ -362,6 +362,8 @@ android {
     val releaseKeyPassword = System.getenv("ONYZTV_KEY_PASSWORD")
     val releaseKeyAlias = System.getenv("ONYZTV_KEY_ALIAS")
     val hasReleaseKey = listOf(releaseKeyPath, releaseKeyStorePassword, releaseKeyPassword, releaseKeyAlias).all { !it.isNullOrBlank() }
+    // Says which key a release build is signed with, without printing any secret.
+    logger.lifecycle("OnyzTV: release signing = " + if (hasReleaseKey) "release key" else "DEBUG key (release key variables not all set)")
 
     signingConfigs {
         if (hasReleaseKey) {

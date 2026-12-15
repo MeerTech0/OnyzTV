@@ -80,13 +80,22 @@ jobs:
           # Every APK must carry the OnyzTV identity and be signed with the release key.
           EXPECTED="$(keytool -list -v -keystore "$ONYZTV_KEYSTORE_PATH" -storepass "$ONYZTV_KEYSTORE_PASSWORD" \
             -alias "$ONYZTV_KEY_ALIAS" | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -1 | tr -d ' :')"
+          EXPECTED="$(printf '%s' "$EXPECTED" | tr 'A-F' 'a-f')"
           echo "release key SHA-256: $EXPECTED"
           test "${#EXPECTED}" = 64 || { echo "could not read the release key fingerprint"; exit 1; }
           for apk in dist/*.apk; do
             "$BT/aapt" dump badging "$apk" | grep -F "package: name='com.onyzstudio.onyztv'" || { echo "wrong package id in $apk"; exit 1; }
-            "$BT/apksigner" verify --print-certs "$apk" > "$apk.certs"
-            ACTUAL="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$apk.certs" | tr -d ' :')"
-            test "$ACTUAL" = "$EXPECTED" || { echo "$apk is not signed with the OnyzTV release key (got ${ACTUAL:-nothing})"; exit 1; }
+            "$BT/apksigner" verify --print-certs "$apk" | tee "$apk.certs"
+            # The digest line's wording varies between build-tools versions; take the first
+            # SHA-256 digest printed for a signer, whatever it is called.
+            # apksigner prints the digest in lower case and keytool in upper case, so both
+            # sides are folded to lower case before they are compared.
+            ACTUAL="$(grep -m1 -iE 'certificate SHA-256 digest' "$apk.certs" | sed -E 's/^[^:]*: *//' | tr -d ' :' | tr 'A-F' 'a-f')"
+            if [ -z "$ACTUAL" ]; then echo "could not read a signer certificate from $apk"; exit 1; fi
+            if [ "$ACTUAL" != "$EXPECTED" ]; then
+              echo "DEBUG_KEY=the APK is signed with a key that is not the OnyzTV release key"
+              exit 1
+            fi
             echo "OK  $apk  $(stat -c%s "$apk") bytes"
           done
       - uses: actions/upload-artifact@v4
