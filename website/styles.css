@@ -92,6 +92,18 @@ img { display: block; max-width: 100%; }
   box-shadow: 0 14px 40px rgba(255, 255, 255, 0.22);
 }
 
+.pill-white.coming-soon-cta {
+  background: #24242a;
+  border: 1px solid var(--stroke);
+  color: #f3f3f5;
+  box-shadow: none;
+}
+
+.pill-white.coming-soon-cta:hover {
+  background: #303038;
+  box-shadow: none;
+}
+
 .pill-ghost {
   display: inline-flex;
   align-items: center;
@@ -658,6 +670,22 @@ img { display: block; max-width: 100%; }
   flex-direction: column;
   gap: 8px;
   margin-bottom: 14px;
+}
+
+.coming-soon-note {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  border: 1px dashed rgba(255, 156, 42, 0.35);
+  background: rgba(255, 156, 42, 0.06);
+  color: #ffc57a;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .dl-btn {

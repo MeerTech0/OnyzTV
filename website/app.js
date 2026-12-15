@@ -39,22 +39,32 @@
   const detectedPlatform = cfg.platforms.find((p) => p.id === detectedId) || cfg.platforms[0];
 
   const heroBtn = document.getElementById("hero-download-btn");
-  const heroBtnText = document.getElementById("hero-download-text");
   const finaleBtn = document.getElementById("finale-download-btn");
   const heroMeta = document.getElementById("hero-meta");
   const releasesLink = document.getElementById("all-releases-link");
   const footerGithub = document.getElementById("footer-github");
 
-  if (heroBtn && heroBtnText) {
-    heroBtn.href = `${cfg.releasesBase}/${detectedPlatform.primaryFile}`;
-    heroBtnText.textContent = `Download for ${detectedPlatform.name}`;
+  function configureDownloadCta(button, platform) {
+    if (!button) return;
+    const label = button.querySelector("#hero-download-text") || button;
+    if (platform.comingSoon) {
+      // Keep the CTA useful without sending visitors to a release asset that does not exist.
+      button.href = "#downloads";
+      button.classList.add("coming-soon-cta");
+      label.textContent = `${platform.name} — Coming Soon`;
+      return;
+    }
+    button.href = `${cfg.releasesBase}/${platform.primaryFile}`;
+    button.classList.remove("coming-soon-cta");
+    label.textContent = `Download for ${platform.name}`;
   }
-  if (finaleBtn) {
-    finaleBtn.href = `${cfg.releasesBase}/${detectedPlatform.primaryFile}`;
-    finaleBtn.textContent = `Download for ${detectedPlatform.name}`;
-  }
+
+  if (heroBtn) configureDownloadCta(heroBtn, detectedPlatform);
+  if (finaleBtn) configureDownloadCta(finaleBtn, detectedPlatform);
   if (heroMeta) {
-    heroMeta.innerHTML = `Version <strong>v${cfg.version}</strong> · ${detectedPlatform.primaryLabel} · Free &amp; Open Source (${cfg.license}) · <strong>Created by ${cfg.studioName}</strong>`;
+    heroMeta.innerHTML = detectedPlatform.comingSoon
+      ? `<strong>${detectedPlatform.name} release coming soon</strong> · Free &amp; Open Source (${cfg.license}) · <strong>Created by ${cfg.studioName}</strong>`
+      : `Version <strong>v${cfg.version}</strong> · ${detectedPlatform.primaryLabel} · Free &amp; Open Source (${cfg.license}) · <strong>Created by ${cfg.studioName}</strong>`;
   }
   if (releasesLink) releasesLink.href = cfg.releasesPage;
   if (footerGithub) footerGithub.href = cfg.repoUrl;
@@ -71,16 +81,20 @@
 
     grid.innerHTML = list.map((p) => {
       const isDetected = p.id === detectedId;
-      const badgeText = isDetected ? "Your Device" : p.badge;
-      const dlHtml = p.downloads.map((d) => `
-        <a class="dl-btn ${d.primary ? "primary" : ""}" href="${cfg.releasesBase}/${d.file}" rel="noopener">
-          <span class="dl-btn-info">
-            <span class="dl-btn-title">${d.label}</span>
-            <span class="dl-btn-sub">${d.arch} · ${d.file}</span>
-          </span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
-        </a>
-      `).join("");
+      const badgeText = isDetected
+        ? (p.comingSoon ? "Your Device · Coming Soon" : "Your Device")
+        : p.badge;
+      const dlHtml = p.comingSoon
+        ? `<div class="coming-soon-note" role="status">Coming Soon</div>`
+        : p.downloads.map((d) => `
+          <a class="dl-btn ${d.primary ? "primary" : ""}" href="${cfg.releasesBase}/${d.file}" rel="noopener">
+            <span class="dl-btn-info">
+              <span class="dl-btn-title">${d.label}</span>
+              <span class="dl-btn-sub">${d.arch} · ${d.file}</span>
+            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
+          </a>
+        `).join("");
 
       return `
         <article class="platform-card ${isDetected ? "detected" : ""}">
@@ -100,10 +114,10 @@
           <div class="platform-body">
             <p class="platform-desc">${p.summary}</p>
             <div class="dl-list">${dlHtml}</div>
-            <button class="guide-trigger" type="button" data-guide="${p.id}">
+            ${p.comingSoon ? "" : `<button class="guide-trigger" type="button" data-guide="${p.id}">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
               First-time install guide
-            </button>
+            </button>`}
           </div>
         </article>
       `;

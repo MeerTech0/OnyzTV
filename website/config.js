@@ -78,19 +78,12 @@ window.ONYZ_CONFIG = {
       id: "macos",
       name: "macOS",
       category: "desktop",
-      minOs: "macOS 14 Sonoma or later",
-      badge: "Universal",
-      summary: "Single universal disk image built natively for both Apple Silicon (M1–M4) and Intel Macs with MPVKit.",
-      primaryFile: "OnyzTV-macos.dmg",
-      primaryLabel: "Universal (.dmg)",
-      downloads: [
-        { label: "Universal Disk Image", arch: "Apple Silicon & Intel", file: "OnyzTV-macos.dmg", primary: true }
-      ],
-      guide: [
-        "Open OnyzTV-macos.dmg and drag OnyzTV into your Applications folder.",
-        "On first launch, right-click OnyzTV in Applications → click Open → confirm Open.",
-        "Enjoy full-screen HDR playback, hardware decoding, and native media keys."
-      ]
+      minOs: "Coming soon",
+      badge: "Coming Soon",
+      comingSoon: true,
+      summary: "The macOS release is in development. OnyzTV for Mac is coming soon.",
+      downloads: [],
+      guide: []
     },
     {
       id: "linux",
@@ -116,19 +109,12 @@ window.ONYZ_CONFIG = {
       id: "ios",
       name: "iOS & iPadOS",
       category: "mobile",
-      minOs: "iOS 15.5 or later",
-      badge: "Sideload IPA",
-      summary: "Unsigned IPA engineered for iPhone and iPad with MPVKit, Picture-in-Picture, background audio, and Whisper AI subtitle sync.",
-      primaryFile: "OnyzTV-unsigned.ipa",
-      primaryLabel: "Unsigned (.ipa)",
-      downloads: [
-        { label: "Unsigned IPA", arch: "iPhone & iPad (arm64)", file: "OnyzTV-unsigned.ipa", primary: true }
-      ],
-      guide: [
-        "Download OnyzTV-unsigned.ipa on your device or computer.",
-        "Sideload using AltStore, SideStore, TrollStore, or Sideloadly.",
-        "Trust your developer profile in Settings → General → VPN & Device Management."
-      ]
+      minOs: "Coming soon",
+      badge: "Coming Soon",
+      comingSoon: true,
+      summary: "The iPhone and iPad release is in development. OnyzTV for iOS and iPadOS is coming soon.",
+      downloads: [],
+      guide: []
     }
   ]
 };
