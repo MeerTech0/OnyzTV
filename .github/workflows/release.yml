@@ -86,11 +86,11 @@ jobs:
           for apk in dist/*.apk; do
             "$BT/aapt" dump badging "$apk" | grep -F "package: name='com.onyzstudio.onyztv'" || { echo "wrong package id in $apk"; exit 1; }
             "$BT/apksigner" verify --print-certs "$apk" | tee "$apk.certs"
-            # The digest line's wording varies between build-tools versions; take the first
-            # SHA-256 digest printed for a signer, whatever it is called.
-            # apksigner prints the digest in lower case and keytool in upper case, so both
-            # sides are folded to lower case before they are compared.
-            ACTUAL="$(grep -m1 -iE 'certificate SHA-256 digest' "$apk.certs" | sed -E 's/^[^:]*: *//' | tr -d ' :' | tr 'A-F' 'a-f')"
+            # The digest line reads "Signer #1 certificate SHA-256 digest: <hex>" on some
+            # build-tools and "V2 Signer: certificate SHA-256 digest: <hex>" on others, so all
+            # before the last colon is dropped. apksigner prints lower case and keytool upper
+            # case, so the digest is folded to lower case.
+            ACTUAL="$(grep -m1 -iE 'certificate SHA-256 digest' "$apk.certs" | sed -E 's/^.*: *//' | tr -d ' :' | tr 'A-F' 'a-f')"
             if [ -z "$ACTUAL" ]; then echo "could not read a signer certificate from $apk"; exit 1; fi
             if [ "$ACTUAL" != "$EXPECTED" ]; then
               echo "DEBUG_KEY=the APK is signed with a key that is not the OnyzTV release key"
