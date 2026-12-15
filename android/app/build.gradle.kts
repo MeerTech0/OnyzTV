@@ -356,19 +356,20 @@ android {
     // The release signing key arrives through environment variables (GitHub Actions
     // secrets on CI), never through a file in the repository. Without all four, a
     // release build falls back to the debug key so `flutter run --release` still works.
-    val keystorePath = System.getenv("ONYZTV_KEYSTORE_PATH")
-    val keystorePassword = System.getenv("ONYZTV_KEYSTORE_PASSWORD")
-    val keyPassword = System.getenv("ONYZTV_KEY_PASSWORD")
-    val keyAlias = System.getenv("ONYZTV_KEY_ALIAS")
-    val hasReleaseKey = listOf(keystorePath, keystorePassword, keyPassword, keyAlias).all { !it.isNullOrBlank() }
+    // Named releaseKey* so they cannot be mistaken for the signing config's own properties below.
+    val releaseKeyPath = System.getenv("ONYZTV_KEYSTORE_PATH")
+    val releaseKeyStorePassword = System.getenv("ONYZTV_KEYSTORE_PASSWORD")
+    val releaseKeyPassword = System.getenv("ONYZTV_KEY_PASSWORD")
+    val releaseKeyAlias = System.getenv("ONYZTV_KEY_ALIAS")
+    val hasReleaseKey = listOf(releaseKeyPath, releaseKeyStorePassword, releaseKeyPassword, releaseKeyAlias).all { !it.isNullOrBlank() }
 
     signingConfigs {
         if (hasReleaseKey) {
             create("release") {
-                storeFile = file(keystorePath!!)
-                storePassword = keystorePassword
-                keyAlias = keyAlias
-                keyPassword = keyPassword
+                storeFile = file(releaseKeyPath!!)
+                storePassword = releaseKeyStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
             }
         }
     }

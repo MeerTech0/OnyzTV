@@ -85,8 +85,10 @@ jobs:
             cp "$src" "dist/OnyzTV-Android-${abi}.apk"
           done
           # Every APK must carry the OnyzTV identity and be signed with the release key.
-          EXPECTED="$(keytool -list -keystore "$ONYZTV_KEYSTORE_PATH" -storepass "$ONYZTV_KEYSTORE_PASSWORD" \
-            -alias "$ONYZTV_KEY_ALIAS" | sed -n 's/.*SHA256: //p' | tr -d ' :')"
+          EXPECTED="$(keytool -list -v -keystore "$ONYZTV_KEYSTORE_PATH" -storepass "$ONYZTV_KEYSTORE_PASSWORD" \
+            -alias "$ONYZTV_KEY_ALIAS" | sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' | head -1 | tr -d ' :')"
+          echo "release key SHA-256: $EXPECTED"
+          test "${#EXPECTED}" = 64 || { echo "could not read the release key fingerprint"; exit 1; }
           for apk in dist/*.apk; do
             "$BT/aapt" dump badging "$apk" | grep -F "package: name='com.onyzstudio.onyztv'" || { echo "wrong package id in $apk"; exit 1; }
             "$BT/apksigner" verify --print-certs "$apk" | tee "$apk.certs" >/dev/null
