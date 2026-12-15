@@ -88,3 +88,9 @@ packages/vyse_webos/webos/prebuilt/
 
 # the TV converter's build (FFmpeg and zlib, fetched and built by native/tvconv/build.py)
 native/tvconv/build/
+
+# Android release signing material (the key lives in GitHub Actions secrets only)
+*.jks
+*.keystore
+key.properties
+**/onyztv-release.jks
