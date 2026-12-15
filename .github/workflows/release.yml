@@ -28,17 +28,10 @@ permissions:
 
 jobs:
   android:
+    # One job builds all three ABIs in a single Gradle run. Building them as parallel jobs
+    # made each one download the same dependencies at once, which tripped Maven Central's
+    # rate limit (HTTP 429) before any retry setting applies.
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - abi: arm64
-            flutter_abi: arm64-v8a
-          - abi: armv7
-            flutter_abi: armeabi-v7a
-          - abi: x86_64
-            flutter_abi: x86_64
     steps:
       - uses: actions/checkout@v4
         with:
@@ -91,13 +84,14 @@ jobs:
           test "${#EXPECTED}" = 64 || { echo "could not read the release key fingerprint"; exit 1; }
           for apk in dist/*.apk; do
             "$BT/aapt" dump badging "$apk" | grep -F "package: name='com.onyzstudio.onyztv'" || { echo "wrong package id in $apk"; exit 1; }
-            "$BT/apksigner" verify --print-certs "$apk" | tee "$apk.certs" >/dev/null
-            grep -qi "$EXPECTED" "$apk.certs" || { echo "$apk is not signed with the OnyzTV release key"; exit 1; }
+            "$BT/apksigner" verify --print-certs "$apk" > "$apk.certs"
+            ACTUAL="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$apk.certs" | tr -d ' :')"
+            test "$ACTUAL" = "$EXPECTED" || { echo "$apk is not signed with the OnyzTV release key (got ${ACTUAL:-nothing})"; exit 1; }
             echo "OK  $apk  $(stat -c%s "$apk") bytes"
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: android-${{ matrix.abi }}
+          name: android
           path: dist/*.apk
           if-no-files-found: error
 
